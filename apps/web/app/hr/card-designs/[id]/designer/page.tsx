@@ -1356,7 +1356,7 @@ export default function CardDesignerPage() {
             3D Preview
           </button>
 
-          {/* Save Draft */}
+
           <button
             onClick={handleSaveDraft}
             className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition ${btnBorder}`}
@@ -2182,8 +2182,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ tintColor: '#ffffff' } as any)}
                         className={`p-1.5 rounded border flex items-center justify-center gap-1 transition ${(selectedElement as any).tintColor === '#ffffff' || (selectedElement as any).tintColor === 'white'
-                            ? 'bg-white text-slate-900 border-white font-bold shadow-sm'
-                            : btnBorder
+                          ? 'bg-white text-slate-900 border-white font-bold shadow-sm'
+                          : btnBorder
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-400" />
@@ -2194,8 +2194,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ tintColor: '#000000' } as any)}
                         className={`p-1.5 rounded border flex items-center justify-center gap-1 transition ${(selectedElement as any).tintColor === '#000000' || (selectedElement as any).tintColor === 'black'
-                            ? 'bg-slate-900 text-white border-slate-700 font-bold shadow-sm'
-                            : btnBorder
+                          ? 'bg-slate-900 text-white border-slate-700 font-bold shadow-sm'
+                          : btnBorder
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full bg-black border border-slate-600" />
@@ -2206,8 +2206,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ tintColor: 'none' } as any)}
                         className={`p-1.5 rounded border flex items-center justify-center gap-1 transition ${!(selectedElement as any).tintColor || (selectedElement as any).tintColor === 'none'
-                            ? 'bg-indigo-600 text-white border-indigo-500 font-bold shadow-sm'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500 font-bold shadow-sm'
+                          : btnBorder
                           }`}
                       >
                         <span>Original</span>
@@ -2283,8 +2283,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ borderRadius: 0 } as any)}
                         className={`py-1.5 px-2 rounded flex flex-col items-center gap-1 text-[10px] font-medium border transition ${(!selectedElement.borderRadius || selectedElement.borderRadius === 0)
-                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
+                          : btnBorder
                           }`}
                       >
                         <Square className="w-3.5 h-3.5" />
@@ -2295,8 +2295,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ borderRadius: 16 } as any)}
                         className={`py-1.5 px-2 rounded flex flex-col items-center gap-1 text-[10px] font-medium border transition ${selectedElement.borderRadius && selectedElement.borderRadius > 0 && selectedElement.borderRadius < Math.min(selectedElement.width, selectedElement.height) / 2
-                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
+                          : btnBorder
                           }`}
                       >
                         <div className="w-3.5 h-3.5 border-2 border-current rounded-md" />
@@ -2314,8 +2314,8 @@ export default function CardDesignerPage() {
                           } as any);
                         }}
                         className={`py-1.5 px-2 rounded flex flex-col items-center gap-1 text-[10px] font-medium border transition ${selectedElement.borderRadius && (selectedElement.borderRadius >= 9999 || selectedElement.borderRadius >= Math.min(selectedElement.width, selectedElement.height) / 2)
-                            ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-xs'
+                          : btnBorder
                           }`}
                       >
                         <Circle className="w-3.5 h-3.5" />
@@ -2495,8 +2495,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ backgroundColor: '#ffffff' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border ${(selectedElement as any).backgroundColor === '#ffffff' || !(selectedElement as any).backgroundColor
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         White Box
@@ -2505,8 +2505,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ backgroundColor: 'transparent' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border ${(selectedElement as any).backgroundColor === 'transparent' || (selectedElement as any).backgroundColor === 'none'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         Transparent
@@ -2515,8 +2515,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ backgroundColor: '#000000' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border ${(selectedElement as any).backgroundColor === '#000000'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         Black Box
@@ -2587,8 +2587,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ lineColor: '#ffffff' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border flex items-center justify-center gap-1 ${(selectedElement as any).lineColor === '#ffffff'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-300" />
@@ -2598,8 +2598,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ lineColor: '#000000' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border flex items-center justify-center gap-1 ${(selectedElement as any).lineColor === '#000000' || !(selectedElement as any).lineColor
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full bg-black border border-slate-600" />
@@ -2609,8 +2609,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ lineColor: '#ef4444' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border flex items-center justify-center gap-1 ${(selectedElement as any).lineColor === '#ef4444'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
@@ -2620,8 +2620,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ lineColor: '#3b82f6' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border flex items-center justify-center gap-1 ${(selectedElement as any).lineColor === '#3b82f6'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
@@ -2631,8 +2631,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ lineColor: '#22c55e' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border flex items-center justify-center gap-1 ${(selectedElement as any).lineColor === '#22c55e'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full bg-green-500" />
@@ -2642,8 +2642,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ lineColor: '#f59e0b' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border flex items-center justify-center gap-1 ${(selectedElement as any).lineColor === '#f59e0b'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
@@ -2675,8 +2675,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ backgroundColor: 'transparent' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border ${(selectedElement as any).backgroundColor === 'transparent' || (selectedElement as any).backgroundColor === 'none' || !(selectedElement as any).backgroundColor
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         Transparent
@@ -2685,8 +2685,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ backgroundColor: '#ffffff' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border ${(selectedElement as any).backgroundColor === '#ffffff'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         White Box
@@ -2695,8 +2695,8 @@ export default function CardDesignerPage() {
                         type="button"
                         onClick={() => updateSelectedElement({ backgroundColor: '#000000' } as any)}
                         className={`px-2 py-1 text-[10px] font-medium rounded border ${(selectedElement as any).backgroundColor === '#000000'
-                            ? 'bg-indigo-600 text-white border-indigo-500'
-                            : btnBorder
+                          ? 'bg-indigo-600 text-white border-indigo-500'
+                          : btnBorder
                           }`}
                       >
                         Black Box
