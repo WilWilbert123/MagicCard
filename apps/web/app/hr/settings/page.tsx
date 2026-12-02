@@ -54,10 +54,15 @@ export default function HrSettingsPage() {
 
   // Database Maintenance State
   const [tableMetrics, setTableMetrics] = useState<Record<string, { count: number; isProtected: boolean; label: string }>>({});
+  const [dbStorageMode, setDbStorageMode] = useState<'sqlite' | 'supabase'>('supabase');
   const [loadingMetrics, setLoadingMetrics] = useState(false);
   const [selectedTableToClear, setSelectedTableToClear] = useState<{ name: string; label: string; count: number } | null>(null);
   const [clearConfirmInput, setClearConfirmInput] = useState('');
+  const [clearPasscode, setClearPasscode] = useState('');
   const [isClearingTable, setIsClearingTable] = useState(false);
+  const [showPasscodeModal, setShowPasscodeModal] = useState(false);
+  const [passcodeForm, setPasscodeForm] = useState({ currentPasscode: '', newPasscode: '', confirmPasscode: '' });
+  const [savingPasscode, setSavingPasscode] = useState(false);
 
   const loadTableMetrics = async () => {
     try {
@@ -66,6 +71,9 @@ export default function HrSettingsPage() {
       const json = await res.json();
       if (json.data) {
         setTableMetrics(json.data);
+      }
+      if (json.storageMode === 'sqlite' || json.storageMode === 'supabase') {
+        setDbStorageMode(json.storageMode);
       }
     } catch {
       toast.error('Failed to load table metrics.');
@@ -82,6 +90,10 @@ export default function HrSettingsPage() {
 
   const handleConfirmClearTable = async () => {
     if (!selectedTableToClear) return;
+    if (!clearPasscode.trim()) {
+      toast.error('Please enter the Super Admin passcode.');
+      return;
+    }
     if (clearConfirmInput.trim() !== 'DELETE DATA') {
       toast.error('You must type exact text "DELETE DATA" to confirm.');
       return;
@@ -95,19 +107,59 @@ export default function HrSettingsPage() {
         body: JSON.stringify({
           tableName: selectedTableToClear.name,
           confirmationText: 'DELETE DATA',
+          passcode: clearPasscode,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to clear table.');
 
-      toast.success(`Table '${selectedTableToClear.name}' cleared successfully!`);
+      toast.success(json.message || `Table '${selectedTableToClear.name}' cleared successfully!`);
       setSelectedTableToClear(null);
       setClearConfirmInput('');
+      setClearPasscode('');
       loadTableMetrics();
     } catch (err: any) {
       toast.error(err.message || 'Failed to clear table.');
     } finally {
       setIsClearingTable(false);
+    }
+  };
+
+  const handleUpdatePasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passcodeForm.currentPasscode.trim()) {
+      toast.error('Please enter your current Super Admin passcode.');
+      return;
+    }
+    if (passcodeForm.newPasscode.trim().length < 6) {
+      toast.error('New passcode must be at least 6 characters.');
+      return;
+    }
+    if (passcodeForm.newPasscode !== passcodeForm.confirmPasscode) {
+      toast.error('New passcode and confirmation do not match.');
+      return;
+    }
+
+    try {
+      setSavingPasscode(true);
+      const res = await fetch('/api/admin/clean-table', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPasscode: passcodeForm.currentPasscode,
+          newPasscode: passcodeForm.newPasscode,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to update passcode.');
+
+      toast.success('Super Admin passcode updated and encrypted in database.');
+      setShowPasscodeModal(false);
+      setPasscodeForm({ currentPasscode: '', newPasscode: '', confirmPasscode: '' });
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update passcode.');
+    } finally {
+      setSavingPasscode(false);
     }
   };
 
@@ -1940,25 +1992,45 @@ export default function HrSettingsPage() {
       {activeTab === 'DATABASE' && (
         <div className="space-y-6 max-w-5xl">
           {/* Header Banner */}
-          <div className="flex items-start justify-between gap-4 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-4 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-red-600 dark:text-red-400 font-extrabold text-lg">
+              <div className="flex flex-wrap items-center gap-2 text-red-600 dark:text-red-400 font-extrabold text-lg">
                 <Database className="w-5 h-5" />
-                <span>Supabase Database Table Cleanup (Super Admin)</span>
+                <span>
+                  {dbStorageMode === 'sqlite'
+                    ? 'Local SQLite Database Table Cleanup (Super Admin)'
+                    : 'Supabase Database Table Cleanup (Super Admin)'}
+                </span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${dbStorageMode === 'sqlite'
+                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                  }`}>
+                  {dbStorageMode === 'sqlite' ? 'SQLite Offline' : 'Supabase Cloud'}
+                </span>
               </div>
               <p className="text-slate-600 dark:text-slate-400 text-xs max-w-2xl leading-relaxed">
-                Clear operational database records (Employees, Kiosks, Print Jobs, Audit Logs, Photos) directly in Supabase.
+                Clear operational database records (Employees, Kiosks, Print Jobs, Audit Logs, Photos) directly in{' '}
+                {dbStorageMode === 'sqlite' ? 'your local SQLite database' : 'Supabase'}.
                 Core security tables (<strong className="text-red-600 dark:text-red-300 font-semibold">Roles, User Roles, Permissions, Profiles, System Settings</strong>) are locked and protected from deletion.
               </p>
             </div>
-            <button
-              onClick={loadTableMetrics}
-              disabled={loadingMetrics}
-              className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-2 border border-slate-200 dark:border-slate-700 shadow-sm transition shrink-0"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingMetrics ? 'animate-spin' : ''}`} />
-              <span>Refresh Table Metrics</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => setShowPasscodeModal(true)}
+                className="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-2 border border-amber-200 dark:border-amber-800/60 shadow-sm transition"
+              >
+                <Key className="w-3.5 h-3.5" />
+                <span>Change Passcode</span>
+              </button>
+              <button
+                onClick={loadTableMetrics}
+                disabled={loadingMetrics}
+                className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-2 border border-slate-200 dark:border-slate-700 shadow-sm transition"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingMetrics ? 'animate-spin' : ''}`} />
+                <span>Refresh Table Metrics</span>
+              </button>
+            </div>
           </div>
 
           {/* Security Alert */}
@@ -2044,9 +2116,9 @@ export default function HrSettingsPage() {
           {/* Safety Confirmation Modal */}
           {selectedTableToClear && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-              <div className="w-full max-w-lg bg-white dark:bg-[#0d1322] border border-slate-200 dark:border-red-900/60 rounded-3xl p-7 text-slate-900 dark:text-white shadow-2xl space-y-6 relative">
+              <div className="w-full max-w-lg bg-white dark:bg-[#0d1322] border border-slate-200 dark:border-red-900/60 rounded-3xl p-7 text-slate-900 dark:text-white shadow-2xl space-y-5 relative">
                 <button
-                  onClick={() => { setSelectedTableToClear(null); setClearConfirmInput(''); }}
+                  onClick={() => { setSelectedTableToClear(null); setClearConfirmInput(''); setClearPasscode(''); }}
                   className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl bg-slate-100 dark:bg-slate-800/60 transition"
                 >
                   <X className="w-4 h-4" />
@@ -2061,7 +2133,7 @@ export default function HrSettingsPage() {
                       Clear Table '{selectedTableToClear.name}'?
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {selectedTableToClear.label} — Supabase Table Cleanup
+                      {selectedTableToClear.label} — {dbStorageMode === 'sqlite' ? 'Local SQLite' : 'Supabase'} Table Cleanup
                     </p>
                   </div>
                 </div>
@@ -2072,34 +2144,51 @@ export default function HrSettingsPage() {
                     WARNING: Permanent Data Deletion
                   </p>
                   <p className="leading-relaxed">
-                    This will permanently delete all <strong>{selectedTableToClear.count.toLocaleString()} records</strong> from the <strong>'{selectedTableToClear.name}'</strong> table in your Supabase database. This action cannot be undone.
+                    This will permanently delete all <strong>{selectedTableToClear.count.toLocaleString()} records</strong> from the <strong>'{selectedTableToClear.name}'</strong> table in your {dbStorageMode === 'sqlite' ? 'local SQLite' : 'Supabase'} database. This action cannot be undone.
                   </p>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Type <span className="font-mono font-bold text-red-600 dark:text-red-400">DELETE DATA</span> to confirm:
-                  </label>
-                  <input
-                    type="text"
-                    value={clearConfirmInput}
-                    onChange={(e) => setClearConfirmInput(e.target.value)}
-                    placeholder="DELETE DATA"
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-red-500 transition"
-                  />
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <LockKeyhole className="w-3.5 h-3.5 text-amber-500" />
+                      Super Admin Passcode
+                    </label>
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={clearPasscode}
+                      onChange={(e) => setClearPasscode(e.target.value)}
+                      placeholder="Enter Super Admin passcode"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-red-500 transition"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Type <span className="font-mono font-bold text-red-600 dark:text-red-400">DELETE DATA</span> to confirm:
+                    </label>
+                    <input
+                      type="text"
+                      value={clearConfirmInput}
+                      onChange={(e) => setClearConfirmInput(e.target.value)}
+                      placeholder="DELETE DATA"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-red-500 transition"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={() => { setSelectedTableToClear(null); setClearConfirmInput(''); }}
+                    onClick={() => { setSelectedTableToClear(null); setClearConfirmInput(''); setClearPasscode(''); }}
                     className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
-                    disabled={clearConfirmInput.trim() !== 'DELETE DATA' || isClearingTable}
+                    disabled={!clearPasscode.trim() || clearConfirmInput.trim() !== 'DELETE DATA' || isClearingTable}
                     onClick={handleConfirmClearTable}
                     className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-red-600/20"
                   >
@@ -2119,6 +2208,93 @@ export default function HrSettingsPage() {
               </div>
             </div>
           )}
+
+          {/* Change Super Admin Passcode Modal */}
+          {showPasscodeModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+              <div className="w-full max-w-md bg-white dark:bg-[#0d1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-7 text-slate-900 dark:text-white shadow-2xl space-y-5 relative">
+                <button
+                  onClick={() => { setShowPasscodeModal(false); setPasscodeForm({ currentPasscode: '', newPasscode: '', confirmPasscode: '' }); }}
+                  className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl bg-slate-100 dark:bg-slate-800/60 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <Key className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                      Super Admin Passcode
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Stored one-way hashed (scrypt) in protected <code className="font-mono">system_settings</code>.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleUpdatePasscode} className="space-y-3.5">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Current Passcode</label>
+                    <input
+                      type="password"
+                      required
+                      autoComplete="off"
+                      value={passcodeForm.currentPasscode}
+                      onChange={(e) => setPasscodeForm({ ...passcodeForm, currentPasscode: e.target.value })}
+                      placeholder="Enter current passcode"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">New Passcode (min 6 chars)</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={passcodeForm.newPasscode}
+                      onChange={(e) => setPasscodeForm({ ...passcodeForm, newPasscode: e.target.value })}
+                      placeholder="Enter new passcode"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Confirm New Passcode</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={passcodeForm.confirmPasscode}
+                      onChange={(e) => setPasscodeForm({ ...passcodeForm, confirmPasscode: e.target.value })}
+                      placeholder="Re-enter new passcode"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => { setShowPasscodeModal(false); setPasscodeForm({ currentPasscode: '', newPasscode: '', confirmPasscode: '' }); }}
+                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingPasscode}
+                      className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-bold transition flex items-center gap-2"
+                    >
+                      {savingPasscode ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                      <span>{savingPasscode ? 'Saving...' : 'Save Passcode'}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -2128,7 +2304,7 @@ export default function HrSettingsPage() {
             <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-red-500" />
-                Add HR Admin Account
+                Add Admin Account
               </h3>
               <button onClick={() => setShowAddUserModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
                 <X className="w-5 h-5" />
@@ -2183,7 +2359,7 @@ export default function HrSettingsPage() {
                 </p>
               </div>
 
-              {/* Module Accessibility Setup */}
+
               <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
                 <label className="block text-slate-900 dark:text-white font-bold mb-1 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-500" /> Page & Module Accessibility Setup

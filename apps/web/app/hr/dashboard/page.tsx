@@ -2,16 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { 
-  Users, 
-  UserCheck, 
-  UserX, 
-  Monitor, 
-  CheckCircle2, 
-  AlertCircle, 
-  Printer, 
-  Calendar, 
-  XCircle, 
+import {
+  Users,
+  UserCheck,
+  UserX,
+  Monitor,
+  CheckCircle2,
+  AlertCircle,
+  Printer,
+  Calendar,
+  XCircle,
   ExternalLink,
   ArrowUpRight,
   TrendingUp,
@@ -59,9 +59,7 @@ export default function HrDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboard</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-xs">
-            Live metrics synchronized with your Supabase database.
-          </p>
+
         </div>
 
         <div className="flex items-center gap-3">
@@ -245,7 +243,7 @@ export default function HrDashboardPage() {
         {/* Latest Employees Table */}
         <div className="rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Latest Employees in Supabase</h2>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Latest Employees</h2>
             <Link href="/hr/employees" className="text-xs text-red-600 dark:text-red-400 hover:underline font-medium">
               View All ({totalEmployees})
             </Link>
@@ -295,11 +293,10 @@ export default function HrDashboardPage() {
                       <td className="px-5 py-3 font-mono text-slate-600 dark:text-slate-400">{emp.employeeNumber}</td>
                       <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{emp.departmentName}</td>
                       <td className="px-5 py-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                          emp.employmentStatus === 'ACTIVE'
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/60'
-                            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${emp.employmentStatus === 'ACTIVE'
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/60'
+                          : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                          }`}>
                           {emp.employmentStatus}
                         </span>
                       </td>
@@ -350,11 +347,10 @@ export default function HrDashboardPage() {
                       <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">{job.employeeName}</td>
                       <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{job.kioskCode}</td>
                       <td className="px-5 py-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                          job.status === 'COMPLETED'
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/60'
-                            : 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/80 dark:text-rose-400 dark:border-rose-800/60'
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${job.status === 'COMPLETED'
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/60'
+                          : 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/80 dark:text-rose-400 dark:border-rose-800/60'
+                          }`}>
                           {job.status}
                         </span>
                       </td>

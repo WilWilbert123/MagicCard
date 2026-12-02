@@ -277,11 +277,10 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
                 return (
                   <div key={item.name} className="space-y-1">
                     <div
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${
-                        isParentActive
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${isParentActive
                           ? 'bg-red-600 text-white shadow-md shadow-red-600/20 font-semibold'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50'
-                      }`}
+                        }`}
                       onClick={() => {
                         setEmployeesMenuOpen((prev) => !prev);
                         if (!isParentActive) router.push(item.href);
@@ -326,22 +325,20 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
                             <Link
                               key={sub.name}
                               href={sub.href}
-                              className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                                isSubActive
+                              className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition ${isSubActive
                                   ? 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 font-semibold border border-red-200/60 dark:border-red-900/40'
                                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/40'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center gap-2">
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" />
                                 <span>{sub.name}</span>
                               </div>
                               {sub.badge && (
-                                <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-bold ${
-                                  isSubActive
+                                <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-bold ${isSubActive
                                     ? 'bg-red-600 text-white'
                                     : 'bg-red-100 text-red-700 dark:bg-red-950/80 dark:text-red-300'
-                                }`}>
+                                  }`}>
                                   {sub.badge}
                                 </span>
                               )}
@@ -358,11 +355,10 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.name}
                   href={item.href}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition ${
-                    isParentActive
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition ${isParentActive
                       ? 'bg-red-600 text-white shadow-md shadow-red-600/20 font-semibold'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50'
-                  }`}
+                    }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{item.name}</span>
@@ -374,7 +370,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
 
         {/* Bottom Sidebar Info */}
         <div className="p-4 border-t border-slate-200/80 dark:border-slate-800/80">
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-xs mb-3 shadow-xs">
+          {/*<div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-xs mb-3 shadow-xs">
             <div className="text-slate-500 dark:text-slate-400 text-[10px] uppercase font-semibold">KIOSK Fleet Status</div>
             <div className="flex items-center justify-between mt-1 text-slate-900 dark:text-white font-medium">
               <span className="flex items-center gap-1.5">
@@ -394,7 +390,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
                   : 'None'}
               </span>
             </div>
-          </div>
+          </div>*/}
 
           <button
             onClick={handleSignOut}

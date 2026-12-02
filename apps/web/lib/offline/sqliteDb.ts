@@ -135,6 +135,12 @@ CREATE TABLE IF NOT EXISTS user_roles (
   PRIMARY KEY (user_id, role_id)
 );
 
+CREATE TABLE IF NOT EXISTS user_permissions (
+  user_id TEXT NOT NULL,
+  permission_id TEXT NOT NULL,
+  PRIMARY KEY (user_id, permission_id)
+);
+
 -- 7. EMPLOYEES
 CREATE TABLE IF NOT EXISTS employees (
   id TEXT PRIMARY KEY,
@@ -429,37 +435,72 @@ function seedDefaultOfflineData(db: SqliteDatabase) {
     ).run(roleId, now);
   }
 
-  // Seed a fallback local offline admin account if no local_auth_users exist
-  const existingUser = db.prepare('SELECT id FROM local_auth_users LIMIT 1').get();
-  if (!existingUser) {
-    const adminId = '00000000-0000-4000-8000-000000000999';
-    const defaultEmail = process.env.OFFLINE_DEFAULT_ADMIN_EMAIL || 'admin@magiccard.local';
-    const defaultPass = process.env.OFFLINE_DEFAULT_ADMIN_PASSWORD || 'Admin@123456';
-    const passHash = hashOfflinePassword(defaultPass);
+  // Seed default offline Super Admin accounts if missing
+  const seedAccounts = [
+    {
+      id: '00000000-0000-4000-8000-000000000998',
+      email: (process.env.OFFLINE_PRIMARY_ADMIN_EMAIL || 'bismaccard@bismac.com').toLowerCase(),
+      password: process.env.OFFLINE_PRIMARY_ADMIN_PASSWORD || 'admin@123456789',
+      fullName: 'Bismac Super Admin',
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000999',
+      email: (process.env.OFFLINE_DEFAULT_ADMIN_EMAIL || 'admin@magiccard.local').toLowerCase(),
+      password: process.env.OFFLINE_DEFAULT_ADMIN_PASSWORD || 'Admin@123456',
+      fullName: 'Offline Super Admin',
+    },
+  ];
 
+  for (const acct of seedAccounts) {
+    const exists = db.prepare('SELECT id FROM local_auth_users WHERE LOWER(email) = ? LIMIT 1').get(acct.email);
+    if (!exists) {
+      const existingProfile = db.prepare('SELECT id FROM profiles WHERE LOWER(email) = ? LIMIT 1').get(acct.email);
+      const userId = String(existingProfile?.id || acct.id);
+      const passHash = hashOfflinePassword(acct.password);
+
+      db.prepare(
+        `INSERT OR IGNORE INTO local_auth_users (id, email, full_name, password_hash, role_name, branch_id, company_id, user_metadata, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'Super Admin', ?, ?, ?, ?, ?)`
+      ).run(
+        userId,
+        acct.email,
+        acct.fullName,
+        passHash,
+        branchId,
+        companyId,
+        JSON.stringify({ full_name: acct.fullName, offline_default: true }),
+        now,
+        now
+      );
+
+      db.prepare(
+        `INSERT OR IGNORE INTO profiles (id, company_id, branch_id, email, full_name, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
+      ).run(userId, companyId, branchId, acct.email, acct.fullName, now, now);
+
+      db.prepare(
+        `INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)`
+      ).run(userId, roleId);
+    }
+  }
+
+  // Seed encrypted (scrypt one-way hashed) Super Admin table-cleanup passcode in protected system_settings
+  const existingPasscode = db
+    .prepare("SELECT id FROM system_settings WHERE key = 'super_admin_clear_passcode_hash' LIMIT 1")
+    .get();
+  if (!existingPasscode) {
+    const defaultPasscode = process.env.SUPER_ADMIN_CLEAR_PASSCODE || 'adminadmin2026';
+    const hashedPasscode = hashOfflinePassword(defaultPasscode);
     db.prepare(
-      `INSERT OR IGNORE INTO local_auth_users (id, email, full_name, password_hash, role_name, branch_id, company_id, user_metadata, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'Super Admin', ?, ?, ?, ?, ?)`
+      `INSERT OR IGNORE INTO system_settings (id, company_id, key, value, description, updated_at)
+       VALUES (?, ?, 'super_admin_clear_passcode_hash', ?, ?, ?)`
     ).run(
-      adminId,
-      defaultEmail.toLowerCase(),
-      'Offline Super Admin',
-      passHash,
-      branchId,
+      '00000000-0000-4000-8000-000000000777',
       companyId,
-      JSON.stringify({ full_name: 'Offline Super Admin', offline_default: true }),
-      now,
+      JSON.stringify(hashedPasscode),
+      'Hashed (scrypt) Super Admin passcode required to clear database tables.',
       now
     );
-
-    db.prepare(
-      `INSERT OR IGNORE INTO profiles (id, company_id, branch_id, email, full_name, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
-    ).run(adminId, companyId, branchId, defaultEmail.toLowerCase(), 'Offline Super Admin', now, now);
-
-    db.prepare(
-      `INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)`
-    ).run(adminId, roleId);
   }
 }
 

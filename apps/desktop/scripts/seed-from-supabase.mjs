@@ -77,6 +77,7 @@ function initSchema(db) {
     CREATE TABLE IF NOT EXISTS permissions (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, description TEXT, module TEXT NOT NULL, created_at TEXT);
     CREATE TABLE IF NOT EXISTS role_permissions (role_id TEXT NOT NULL, permission_id TEXT NOT NULL, PRIMARY KEY (role_id, permission_id));
     CREATE TABLE IF NOT EXISTS user_roles (user_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY (user_id, role_id));
+    CREATE TABLE IF NOT EXISTS user_permissions (user_id TEXT NOT NULL, permission_id TEXT NOT NULL, PRIMARY KEY (user_id, permission_id));
     CREATE TABLE IF NOT EXISTS employees (id TEXT PRIMARY KEY, company_id TEXT, branch_id TEXT, department_id TEXT, position_id TEXT, employee_number TEXT NOT NULL UNIQUE, first_name TEXT NOT NULL, middle_name TEXT, last_name TEXT NOT NULL, suffix TEXT, email TEXT, contact_number TEXT, photo_url TEXT, photo_thumbnail_url TEXT, signature_url TEXT, hr_signature_url TEXT, employment_status TEXT NOT NULL DEFAULT 'ACTIVE', card_status TEXT NOT NULL DEFAULT 'NOT_ISSUED', date_hired TEXT, metadata TEXT DEFAULT '{}', created_at TEXT, updated_at TEXT);
     CREATE TABLE IF NOT EXISTS employee_photos (id TEXT PRIMARY KEY, employee_id TEXT NOT NULL, storage_path TEXT NOT NULL, file_name TEXT NOT NULL, file_size_bytes INTEGER NOT NULL DEFAULT 0, mime_type TEXT NOT NULL DEFAULT 'image/png', width_px INTEGER, height_px INTEGER, is_active INTEGER DEFAULT 1, uploaded_by TEXT, created_at TEXT);
     CREATE TABLE IF NOT EXISTS card_templates (id TEXT PRIMARY KEY, company_id TEXT, branch_id TEXT, name TEXT NOT NULL, description TEXT, is_default INTEGER DEFAULT 0, current_version_number INTEGER DEFAULT 1, current_published_version_id TEXT, created_by TEXT, created_at TEXT, updated_at TEXT);
@@ -199,27 +200,51 @@ export async function seedSqliteFromSupabase(targetDataDir) {
     console.warn('[Seed] No live Supabase credentials found in .env.local; creating clean offline DB.');
   }
 
-  // Always ensure default offline Super Admin exists for immediate offline login
+  // Always ensure primary & fallback offline Super Admin accounts exist for immediate offline login
   const now = new Date().toISOString();
-  const defaultEmail = (env.OFFLINE_DEFAULT_ADMIN_EMAIL || 'admin@magiccard.local').toLowerCase();
-  const defaultPass = env.OFFLINE_DEFAULT_ADMIN_PASSWORD || 'Admin@123456';
-  const passHash = hashOfflinePassword(defaultPass);
   const firstBranch = db.prepare('SELECT id, company_id FROM branches LIMIT 1').get();
+  const superRole = db.prepare("SELECT id FROM roles WHERE name = 'Super Admin' LIMIT 1").get();
 
-  db.prepare(
-    `INSERT OR IGNORE INTO local_auth_users (id, email, full_name, password_hash, role_name, branch_id, company_id, user_metadata, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'Super Admin', ?, ?, ?, ?, ?)`
-  ).run(
-    '00000000-0000-4000-8000-000000000999',
-    defaultEmail,
-    'Offline Super Admin',
-    passHash,
-    firstBranch?.id || null,
-    firstBranch?.company_id || null,
-    JSON.stringify({ full_name: 'Offline Super Admin' }),
-    now,
-    now
-  );
+  const seedAdmins = [
+    {
+      fallbackId: '00000000-0000-4000-8000-000000000998',
+      email: (env.OFFLINE_PRIMARY_ADMIN_EMAIL || 'bismaccard@bismac.com').toLowerCase(),
+      password: env.OFFLINE_PRIMARY_ADMIN_PASSWORD || 'admin@123456789',
+      fullName: 'Bismac Super Admin',
+    },
+    {
+      fallbackId: '00000000-0000-4000-8000-000000000999',
+      email: (env.OFFLINE_DEFAULT_ADMIN_EMAIL || 'admin@magiccard.local').toLowerCase(),
+      password: env.OFFLINE_DEFAULT_ADMIN_PASSWORD || 'Admin@123456',
+      fullName: 'Offline Super Admin',
+    },
+  ];
+
+  for (const acct of seedAdmins) {
+    const existingProfile = db.prepare('SELECT id, full_name FROM profiles WHERE LOWER(email) = ? LIMIT 1').get(acct.email);
+    const userId = String(existingProfile?.id || acct.fallbackId);
+    const fullName = String(existingProfile?.full_name || acct.fullName);
+    const passHash = hashOfflinePassword(acct.password);
+
+    db.prepare(
+      `INSERT OR IGNORE INTO local_auth_users (id, email, full_name, password_hash, role_name, branch_id, company_id, user_metadata, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'Super Admin', ?, ?, ?, ?, ?)`
+    ).run(
+      userId,
+      acct.email,
+      fullName,
+      passHash,
+      firstBranch?.id || null,
+      firstBranch?.company_id || null,
+      JSON.stringify({ full_name: fullName }),
+      now,
+      now
+    );
+
+    if (superRole?.id) {
+      db.prepare(`INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)`).run(userId, superRole.id);
+    }
+  }
 
   // Record snapshot timestamp
   db.prepare(
