@@ -1,0 +1,7 @@
+# Ignore generated Windows installer builds
+*.exe
+*.zip
+*.blockmap
+*.yml
+MagicCard-Offline-App/
+MagicCard-Standalone-Offline/

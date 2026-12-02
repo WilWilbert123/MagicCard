@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import type { User } from '@supabase/supabase-js';
+import {
+  LOCAL_SESSION_COOKIE,
+  verifyLocalSessionToken,
+  localSessionToSupabaseUser,
+} from '@/lib/offline/sessionToken';
 
 export type AuthResult =
   | { authenticated: true; user: User }
@@ -14,13 +19,46 @@ const verifiedUserCache = new Map<string, { user: User; expires: number }>();
 /**
  * Server-side API route auth guard.
  *
- * Calls supabase.auth.getUser() with short in-memory token caching to
- * prevent parallel API calls from hitting Supabase Auth servers multiple times.
+ * Supports both Hybrid Offline HMAC local sessions and Cloud Supabase Auth sessions.
  */
 export async function requireAuth(): Promise<AuthResult> {
   try {
     const cookieStore = await cookies();
     const allCookies = cookieStore.getAll();
+
+    // 1. Check signed local offline session cookie first (works 100% offline)
+    const localToken = cookieStore.get(LOCAL_SESSION_COOKIE)?.value;
+    if (localToken) {
+      const verifiedLocal = await verifyLocalSessionToken(localToken);
+      if (verifiedLocal) {
+        return {
+          authenticated: true,
+          user: localSessionToSupabaseUser(verifiedLocal) as User,
+        };
+      }
+    }
+
+    const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+    const supaKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+    const hasRealCloud =
+      Boolean(supaUrl) &&
+      !supaUrl.includes('mock-enterprise.supabase.co') &&
+      Boolean(supaKey) &&
+      !supaKey.includes('mock-');
+
+    if (process.env.MAGICCARD_OFFLINE_MODE === 'true' || !hasRealCloud) {
+      return {
+        authenticated: false,
+        response: NextResponse.json(
+          {
+            error: 'UNAUTHORIZED',
+            message: 'A valid offline session is required to access this resource.',
+          },
+          { status: 401 }
+        ),
+      };
+    }
+
     const tokenCookie = allCookies.find((c) => c.name.includes('-auth-token'))?.value || '';
 
     const now = Date.now();

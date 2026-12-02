@@ -1,12 +1,22 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/require-auth';
+import { isOfflineMode, getLocalUploadsDir } from '@/lib/offline/config';
+import path from 'node:path';
 
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     const employeeId = formData.get('employeeId') as string | null;
+    const rawType = String(formData.get('type') || formData.get('folder') || 'photos').toLowerCase();
+    const folder = rawType.includes('sig')
+      ? 'signatures'
+      : rawType.includes('logo')
+        ? 'logos'
+        : rawType.includes('img') || rawType.includes('image') || rawType.includes('design')
+          ? 'images'
+          : 'photos';
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -17,16 +27,24 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const mimeType = file.type || 'image/png';
-    const fileName = `photo_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+    const prefix =
+      folder === 'signatures'
+        ? 'sig'
+        : folder === 'logos'
+          ? 'logo'
+          : folder === 'images'
+            ? 'img'
+            : 'photo';
+    const fileName = `${prefix}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
 
     const admin = createAdminSupabaseClient();
     let publicUrl = '';
 
-    // Try uploading to Supabase Storage bucket 'card-assets'
+    // Upload to Storage bucket 'card-assets' (Supabase Storage in Cloud mode, C:\ProgramData\MagicCard\uploads\card-assets\ in Offline mode)
     try {
       const { data, error } = await admin.storage
         .from('card-assets')
-        .upload(`photos/${fileName}`, buffer, {
+        .upload(`${folder}/${fileName}`, buffer, {
           contentType: mimeType,
           upsert: true,
         });
@@ -34,7 +52,7 @@ export async function POST(request: Request) {
       if (!error && data?.path) {
         const { data: pubUrlData } = admin.storage
           .from('card-assets')
-          .getPublicUrl(`photos/${fileName}`);
+          .getPublicUrl(`${folder}/${fileName}`);
 
         if (pubUrlData?.publicUrl) {
           publicUrl = pubUrlData.publicUrl;
@@ -72,7 +90,18 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({ url: publicUrl, fileName });
+    const offline = isOfflineMode();
+    const localDiskPath = offline
+      ? path.join(getLocalUploadsDir(), 'card-assets', folder, fileName)
+      : null;
+
+    return NextResponse.json({
+      url: publicUrl,
+      fileName,
+      folder,
+      storageMode: offline ? 'offline' : 'cloud',
+      localPath: localDiskPath,
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Upload failed' }, { status: 500 });
   }
