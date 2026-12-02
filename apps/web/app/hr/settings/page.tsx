@@ -1992,628 +1992,628 @@ export default function HrSettingsPage() {
       {activeTab === 'DATABASE' && (
         <div className="space-y-6 max-w-5xl">
           {/* Header Banner */}
-            <div className="flex flex-wrap items-start justify-between gap-4 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-red-600 dark:text-red-400 font-extrabold text-lg">
-                    <Database className="w-5 h-5" />
-                    <span>
-                      {dbStorageMode === 'sqlite'
-                        ? 'Local SQLite Database Table Cleanup (Super Admin)'
-                        : 'Supabase Database Table Cleanup (Super Admin)'}
-                    </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${dbStorageMode === 'sqlite'
-                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60'
-                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-                      }`}>
-                      {dbStorageMode === 'sqlite' ? 'SQLite Offline' : 'Supabase Cloud'}
-                    </span>
-                  </div>
-                  <p className="text-slate-600 dark:text-slate-400 text-xs max-w-2xl leading-relaxed">
-                    Clear operational database records (Employees, Kiosks, Print Jobs, Audit Logs, Photos) directly in{' '}
-                    {dbStorageMode === 'sqlite' ? 'your local SQLite database' : 'Supabase'}.
-                    Core security tables (<strong className="text-red-600 dark:text-red-300 font-semibold">Roles, User Roles, Permissions, Profiles, System Settings</strong>) are locked and protected from deletion.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    onClick={() => setShowPasscodeModal(true)}
-                    className="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-2 border border-amber-200 dark:border-amber-800/60 shadow-sm transition"
-                  >
-                    <Key className="w-3.5 h-3.5" />
-                    <span>Change Passcode</span>
-                  </button>
-                  <button
-                    onClick={loadTableMetrics}
-                    disabled={loadingMetrics}
-                    className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-2 border border-slate-200 dark:border-slate-700 shadow-sm transition"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${loadingMetrics ? 'animate-spin' : ''}`} />
-                    <span>Refresh Table Metrics</span>
-                  </button>
-                </div>
+          <div className="flex flex-wrap items-start justify-between gap-4 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-red-600 dark:text-red-400 font-extrabold text-lg">
+                <Database className="w-5 h-5" />
+                <span>
+                  {dbStorageMode === 'sqlite'
+                    ? 'Local SQLite Database Table Cleanup (Super Admin)'
+                    : 'Supabase Database Table Cleanup (Super Admin)'}
+                </span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${dbStorageMode === 'sqlite'
+                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                  }`}>
+                  {dbStorageMode === 'sqlite' ? 'SQLite Offline' : 'Supabase Cloud'}
+                </span>
               </div>
+              <p className="text-slate-600 dark:text-slate-400 text-xs max-w-2xl leading-relaxed">
+                Clear operational database records (Employees, Kiosks, Print Jobs, Audit Logs, Photos) directly in{' '}
+                {dbStorageMode === 'sqlite' ? 'your local SQLite database' : 'Supabase'}.
+                Core security tables (<strong className="text-red-600 dark:text-red-300 font-semibold">Roles, User Roles, Permissions, Profiles, System Settings</strong>) are locked and protected from deletion.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => setShowPasscodeModal(true)}
+                className="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-2 border border-amber-200 dark:border-amber-800/60 shadow-sm transition"
+              >
+                <Key className="w-3.5 h-3.5" />
+                <span>Change Passcode</span>
+              </button>
+              <button
+                onClick={loadTableMetrics}
+                disabled={loadingMetrics}
+                className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold flex items-center gap-2 border border-slate-200 dark:border-slate-700 shadow-sm transition"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingMetrics ? 'animate-spin' : ''}`} />
+                <span>Refresh Table Metrics</span>
+              </button>
+            </div>
+          </div>
 
-              {/* Security Alert */}
-              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3">
-                <Shield className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <strong className="font-bold">Security Protection Policy:</strong> Protected system tables (<span className="font-mono underline text-amber-800 dark:text-amber-300">roles, user_roles, profiles, system_settings, permissions</span>) are strictly guarded and disabled. Clearing operational tables will remove data permanently. Use with caution.
-                </div>
-              </div>
+          {/* Security Alert */}
+          <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-3">
+            <Shield className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <strong className="font-bold">Security Protection Policy:</strong> Protected system tables (<span className="font-mono underline text-amber-800 dark:text-amber-300">roles, user_roles, profiles, system_settings, permissions</span>) are strictly guarded and disabled. Clearing operational tables will remove data permanently. Use with caution.
+            </div>
+          </div>
 
-              {/* Table Metrics & Action Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {Object.entries(tableMetrics).map(([tableName, info]) => {
-                  const isProtected = info.isProtected;
-                  return (
-                    <div
-                      key={tableName}
-                      className={`p-5 rounded-2xl border transition-all flex flex-col justify-between space-y-4 ${isProtected
-                        ? 'bg-slate-100/90 dark:bg-slate-900/40 border-slate-300 dark:border-slate-800/80'
-                        : 'bg-white dark:bg-[#111827]/90 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm'
-                        }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className={`font-mono text-sm font-bold ${isProtected ? 'text-slate-700 dark:text-slate-300' : 'text-slate-900 dark:text-white'}`}>
-                              {tableName}
-                            </span>
-                            {isProtected ? (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-300 dark:border-slate-700 flex items-center gap-1">
-                                <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" /> Protected Core
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 font-semibold">
-                                Clearable
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {info.label}
-                          </p>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <div className={`text-xl font-extrabold font-mono ${isProtected ? 'text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}>
-                            {info.count.toLocaleString()}
-                          </div>
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">
-                            Records
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                          {isProtected ? 'Locked by System Policy' : 'Safe to truncate'}
+          {/* Table Metrics & Action Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Object.entries(tableMetrics).map(([tableName, info]) => {
+              const isProtected = info.isProtected;
+              return (
+                <div
+                  key={tableName}
+                  className={`p-5 rounded-2xl border transition-all flex flex-col justify-between space-y-4 ${isProtected
+                    ? 'bg-slate-100/90 dark:bg-slate-900/40 border-slate-300 dark:border-slate-800/80'
+                    : 'bg-white dark:bg-[#111827]/90 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm'
+                    }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`font-mono text-sm font-bold ${isProtected ? 'text-slate-700 dark:text-slate-300' : 'text-slate-900 dark:text-white'}`}>
+                          {tableName}
                         </span>
-
                         {isProtected ? (
-                          <button
-                            disabled
-                            className="px-3.5 py-1.5 rounded-lg bg-slate-200/90 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold cursor-not-allowed border border-slate-300 dark:border-slate-700/50 flex items-center gap-1.5"
-                          >
-                            <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                            <span>Cannot Clear</span>
-                          </button>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 border border-slate-300 dark:border-slate-700 flex items-center gap-1">
+                            <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" /> Protected Core
+                          </span>
                         ) : (
-                          <button
-                            onClick={() => setSelectedTableToClear({ name: tableName, label: info.label, count: info.count })}
-                            disabled={info.count === 0}
-                            className="px-3.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-600 dark:bg-red-600/10 dark:hover:bg-red-600 border border-red-200 hover:border-red-600 dark:border-red-600/30 dark:hover:border-red-500 text-red-600 hover:text-white dark:text-red-400 dark:hover:text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Clear Table Data</span>
-                          </button>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 font-semibold">
+                            Clearable
+                          </span>
                         )}
                       </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {info.label}
+                      </p>
                     </div>
-                  );
-                })}
-              </div>
 
-              {/* Safety Confirmation Modal */}
-              {selectedTableToClear && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-                    <div className="w-full max-w-lg bg-white dark:bg-[#0d1322] border border-slate-200 dark:border-red-900/60 rounded-3xl p-7 text-slate-900 dark:text-white shadow-2xl space-y-5 relative">
+                    <div className="text-right shrink-0">
+                      <div className={`text-xl font-extrabold font-mono ${isProtected ? 'text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'}`}>
+                        {info.count.toLocaleString()}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">
+                        Records
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                      {isProtected ? 'Locked by System Policy' : 'Safe to truncate'}
+                    </span>
+
+                    {isProtected ? (
                       <button
-                        onClick={() => { setSelectedTableToClear(null); setClearConfirmInput(''); setClearPasscode(''); }}
-                        className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl bg-slate-100 dark:bg-slate-800/60 transition"
+                        disabled
+                        className="px-3.5 py-1.5 rounded-lg bg-slate-200/90 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold cursor-not-allowed border border-slate-300 dark:border-slate-700/50 flex items-center gap-1.5"
                       >
-                        <X className="w-4 h-4" />
+                        <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                        <span>Cannot Clear</span>
                       </button>
-
-                      <div className="flex items-start gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0 shadow-lg shadow-red-500/10">
-                          <AlertTriangle className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-                            Clear Table '{selectedTableToClear.name}'?
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                            {selectedTableToClear.label} — {dbStorageMode === 'sqlite' ? 'Local SQLite' : 'Supabase'} Table Cleanup
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-900 dark:text-red-200 space-y-2">
-                        <p className="font-bold flex items-center gap-1.5 text-red-600 dark:text-red-400">
-                          <AlertTriangle className="w-4 h-4 shrink-0" />
-                          WARNING: Permanent Data Deletion
-                        </p>
-                        <p className="leading-relaxed">
-                          This will permanently delete all <strong>{selectedTableToClear.count.toLocaleString()} records</strong> from the <strong>'{selectedTableToClear.name}'</strong> table in your {dbStorageMode === 'sqlite' ? 'local SQLite' : 'Supabase'} database. This action cannot be undone.
-                        </p>
-                      </div>
-
-                        <div className="space-y-3">
-                          <div className="space-y-1.5">
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                              <LockKeyhole className="w-3.5 h-3.5 text-amber-500" />
-                              Super Admin Passcode
-                            </label>
-                            <input
-                              type="password"
-                              autoComplete="off"
-                              value={clearPasscode}
-                              onChange={(e) => setClearPasscode(e.target.value)}
-                              placeholder="Enter Super Admin passcode"
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-red-500 transition"
-                            />
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                              Type <span className="font-mono font-bold text-red-600 dark:text-red-400">DELETE DATA</span> to confirm:
-                            </label>
-                            <input
-                              type="text"
-                              value={clearConfirmInput}
-                              onChange={(e) => setClearConfirmInput(e.target.value)}
-                              placeholder="DELETE DATA"
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-red-500 transition"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                          <button
-                            type="button"
-                            onClick={() => { setSelectedTableToClear(null); setClearConfirmInput(''); setClearPasscode(''); }}
-                            className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!clearPasscode.trim() || clearConfirmInput.trim() !== 'DELETE DATA' || isClearingTable}
-                            onClick={handleConfirmClearTable}
-                            className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-red-600/20"
-                          >
-                            {isClearingTable ? (
-                              <>
-                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                                <span>Deleting Records...</span>
-                              </>
-                            ) : (
-                              <>
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Confirm Clear Table</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-          )}
-
-                    {/* Change Super Admin Passcode Modal */}
-                    {showPasscodeModal && (
-                      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-                        <div className="w-full max-w-md bg-white dark:bg-[#0d1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-7 text-slate-900 dark:text-white shadow-2xl space-y-5 relative">
-                          <button
-                            onClick={() => { setShowPasscodeModal(false); setPasscodeForm({ currentPasscode: '', newPasscode: '', confirmPasscode: '' }); }}
-                            className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl bg-slate-100 dark:bg-slate-800/60 transition"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-
-                          <div className="flex items-start gap-3">
-                            <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                              <Key className="w-5 h-5" />
-                            </div>
-                            <div>
-                              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                                Super Admin Passcode
-                              </h3>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                Stored one-way hashed (scrypt) in protected <code className="font-mono">system_settings</code>.
-                              </p>
-                            </div>
-                          </div>
-
-                          <form onSubmit={handleUpdatePasscode} className="space-y-3.5">
-                            <div className="space-y-1">
-                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Current Passcode</label>
-                              <input
-                                type="password"
-                                required
-                                autoComplete="off"
-                                value={passcodeForm.currentPasscode}
-                                onChange={(e) => setPasscodeForm({ ...passcodeForm, currentPasscode: e.target.value })}
-                                placeholder="Enter current passcode"
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">New Passcode (min 6 chars)</label>
-                              <input
-                                type="password"
-                                required
-                                minLength={6}
-                                autoComplete="new-password"
-                                value={passcodeForm.newPasscode}
-                                onChange={(e) => setPasscodeForm({ ...passcodeForm, newPasscode: e.target.value })}
-                                placeholder="Enter new passcode"
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Confirm New Passcode</label>
-                              <input
-                                type="password"
-                                required
-                                minLength={6}
-                                autoComplete="new-password"
-                                value={passcodeForm.confirmPasscode}
-                                onChange={(e) => setPasscodeForm({ ...passcodeForm, confirmPasscode: e.target.value })}
-                                placeholder="Re-enter new passcode"
-                                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
-                              />
-                            </div>
-
-                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                              <button
-                                type="button"
-                                onClick={() => { setShowPasscodeModal(false); setPasscodeForm({ currentPasscode: '', newPasscode: '', confirmPasscode: '' }); }}
-                                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="submit"
-                                disabled={savingPasscode}
-                                className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-bold transition flex items-center gap-2"
-                              >
-                                {savingPasscode ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
-                                <span>{savingPasscode ? 'Saving...' : 'Save Passcode'}</span>
-                              </button>
-                            </div>
-                          </form>
-                        </div>
-                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setSelectedTableToClear({ name: tableName, label: info.label, count: info.count })}
+                        disabled={info.count === 0}
+                        className="px-3.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-600 dark:bg-red-600/10 dark:hover:bg-red-600 border border-red-200 hover:border-red-600 dark:border-red-600/30 dark:hover:border-red-500 text-red-600 hover:text-white dark:text-red-400 dark:hover:text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Clear Table Data</span>
+                      </button>
                     )}
                   </div>
-      )}
-
-                  {showAddUserModal && (
-                    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-                      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-                          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            <UserPlus className="w-5 h-5 text-red-500" />
-                            Add Admin Account
-                          </h3>
-                          <button onClick={() => setShowAddUserModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                            <X className="w-5 h-5" />
-                          </button>
-                        </div>
-
-                        <form onSubmit={handleCreateUser} className="space-y-4 text-xs">
-                          <div>
-                            <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Full Name / Display Name *</label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="e.g. Sarah Jenkins"
-                              value={userForm.displayName}
-                              onChange={(e) => setUserForm({ ...userForm, displayName: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Login Email *</label>
-                            <input
-                              type="email"
-                              required
-                              placeholder="e.g. sarah.jenkins@magiccard.corp"
-                              value={userForm.email}
-                              onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Corporate Role & System Permissions *</label>
-                            <select
-                              required
-                              value={userForm.roleId}
-                              onChange={(e) => setUserForm({ ...userForm, roleId: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-medium"
-                            >
-                              {availableRoles.length === 0 ? (
-                                <option value="">Loading system roles...</option>
-                              ) : (
-                                availableRoles.map((r) => (
-                                  <option key={r.id} value={r.id}>
-                                    {r.name} {r.description ? `(${r.description})` : ''}
-                                  </option>
-                                ))
-                              )}
-                            </select>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                              Controls module privileges and permissions. Only Super Admins can add accounts and configure roles.
-                            </p>
-                          </div>
-
-                          {/* Module Accessibility Setup */}
-                          <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-                            <label className="block text-slate-900 dark:text-white font-bold mb-1 flex items-center gap-1.5">
-                              <ShieldCheck className="w-4 h-4 text-emerald-500" /> Page & Module Accessibility Setup
-                            </label>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                              Select which pages and modules this user can access in the portal:
-                            </p>
-
-                            <div className="space-y-2 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-                              {systemPermissions.length === 0 ? (
-                                <div className="text-[11px] text-slate-400 italic">
-                                  Standard module permissions (Dashboard, Employees, Card Designs, KIOSKs, Print History, Audit Logs, Settings) will apply after database migration.
-                                </div>
-                              ) : (
-                                systemPermissions.map((perm) => {
-                                  const isChecked = userForm.permissionIds.includes(perm.id);
-                                  return (
-                                    <label
-                                      key={perm.id}
-                                      className={`flex items-start gap-2.5 p-2 rounded-lg border transition cursor-pointer ${isChecked
-                                        ? 'bg-red-50/50 dark:bg-red-950/20 border-red-300 dark:border-red-800/60'
-                                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                                        }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={isChecked}
-                                        onChange={(e) => {
-                                          if (e.target.checked) {
-                                            setUserForm({ ...userForm, permissionIds: [...userForm.permissionIds, perm.id] });
-                                          } else {
-                                            setUserForm({
-                                              ...userForm,
-                                              permissionIds: userForm.permissionIds.filter((id) => id !== perm.id),
-                                            });
-                                          }
-                                        }}
-                                        className="mt-0.5 rounded border-slate-300 dark:border-slate-700 text-red-600 focus:ring-red-500"
-                                      />
-                                      <div>
-                                        <div className="font-semibold text-slate-900 dark:text-white text-xs">{perm.module}</div>
-                                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{perm.description}</div>
-                                      </div>
-                                    </label>
-                                  );
-                                })
-                              )}
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Initial Password * (min 12 chars)</label>
-                            <input
-                              type="password"
-                              required
-                              minLength={12}
-                              placeholder="Enter initial password..."
-                              value={userForm.password}
-                              onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
-                            />
-                          </div>
-
-                          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setShowAddUserModal(false)}
-                              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              disabled={userCreating}
-                              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold shadow-md shadow-red-600/30 transition disabled:opacity-50"
-                            >
-                              {userCreating ? 'Creating User...' : 'Create Account'}
-                            </button>
-                          </div>
-                        </form>
-                      </div>
-                    </div>
-                  )}
-
-                  {showEditUserModal && (
-                    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-                      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-                          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            <Sliders className="w-5 h-5 text-blue-500" />
-                            Edit Accessibility & Role ({editingUser?.displayName})
-                          </h3>
-                          <button onClick={() => setShowEditUserModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                            <X className="w-5 h-5" />
-                          </button>
-                        </div>
-
-                        <form onSubmit={handleUpdateUserPermissions} className="space-y-4 text-xs">
-                          <div>
-                            <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Corporate Role</label>
-                            <select
-                              required
-                              value={editUserForm.roleId}
-                              onChange={(e) => setEditUserForm({ ...editUserForm, roleId: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-medium"
-                            >
-                              {availableRoles.map((r) => (
-                                <option key={r.id} value={r.id}>
-                                  {r.name} {r.description ? `(${r.description})` : ''}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-                            <label className="block text-slate-900 dark:text-white font-bold mb-1 flex items-center gap-1.5">
-                              <ShieldCheck className="w-4 h-4 text-emerald-500" /> Page & Module Accessibility Checklist
-                            </label>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                              Check or uncheck page module permissions for {editingUser?.email}:
-                            </p>
-
-                            <div className="space-y-2 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-                              {systemPermissions.map((perm) => {
-                                const isChecked = editUserForm.permissionIds.includes(perm.id);
-                                return (
-                                  <label
-                                    key={perm.id}
-                                    className={`flex items-start gap-2.5 p-2 rounded-lg border transition cursor-pointer ${isChecked
-                                      ? 'bg-blue-50/50 dark:bg-blue-950/20 border-blue-300 dark:border-blue-800/60'
-                                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
-                                      }`}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={isChecked}
-                                      onChange={(e) => {
-                                        if (e.target.checked) {
-                                          setEditUserForm({ ...editUserForm, permissionIds: [...editUserForm.permissionIds, perm.id] });
-                                        } else {
-                                          setEditUserForm({
-                                            ...editUserForm,
-                                            permissionIds: editUserForm.permissionIds.filter((id) => id !== perm.id),
-                                          });
-                                        }
-                                      }}
-                                      className="mt-0.5 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
-                                    />
-                                    <div>
-                                      <div className="font-semibold text-slate-900 dark:text-white text-xs">{perm.module}</div>
-                                      <div className="text-[10px] text-slate-500 dark:text-slate-400">{perm.description}</div>
-                                    </div>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setShowEditUserModal(false)}
-                              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              disabled={userUpdating}
-                              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-md shadow-blue-600/30 transition disabled:opacity-50"
-                            >
-                              {userUpdating ? 'Saving...' : 'Save Permissions'}
-                            </button>
-                          </div>
-                        </form>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ADD POSITION MODAL */}
-                  {showAddPosModal && (
-                    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-                      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl">
-                        <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-                          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            <Layers className="w-5 h-5 text-red-500" />
-                            Add Corporate Job Position
-                          </h3>
-                          <button onClick={() => setShowAddPosModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-                            <X className="w-5 h-5" />
-                          </button>
-                        </div>
-
-                        <form onSubmit={handleCreatePosition} className="space-y-4 text-xs">
-                          <div>
-                            <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Position Title *</label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="e.g. Senior Software Engineer"
-                              value={posForm.title}
-                              onChange={(e) => setPosForm({ ...posForm, title: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Department *</label>
-                            <select
-                              value={posForm.departmentId}
-                              onChange={(e) => setPosForm({ ...posForm, departmentId: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
-                            >
-                              {departments.map((d) => (
-                                <option key={d.id} value={d.id}>
-                                  {d.name} ({d.code})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Access Level</label>
-                            <select
-                              value={posForm.level}
-                              onChange={(e) => setPosForm({ ...posForm, level: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
-                            >
-                              <option value="STANDARD">STANDARD</option>
-                              <option value="LEAD">LEAD</option>
-                              <option value="MANAGER">MANAGER</option>
-                              <option value="EXECUTIVE">EXECUTIVE</option>
-                            </select>
-                          </div>
-
-                          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setShowAddPosModal(false)}
-                              className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold shadow-md shadow-red-600/30"
-                            >
-                              Save Position
-                            </button>
-                          </div>
-                        </form>
-                      </div>
-                    </div>
-                  )}
                 </div>
               );
+            })}
+          </div>
+
+          {/* Safety Confirmation Modal */}
+          {selectedTableToClear && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+              <div className="w-full max-w-lg bg-white dark:bg-[#0d1322] border border-slate-200 dark:border-red-900/60 rounded-3xl p-7 text-slate-900 dark:text-white shadow-2xl space-y-5 relative">
+                <button
+                  onClick={() => { setSelectedTableToClear(null); setClearConfirmInput(''); setClearPasscode(''); }}
+                  className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl bg-slate-100 dark:bg-slate-800/60 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0 shadow-lg shadow-red-500/10">
+                    <AlertTriangle className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                      Clear Table '{selectedTableToClear.name}'?
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {selectedTableToClear.label} — {dbStorageMode === 'sqlite' ? 'Local SQLite' : 'Supabase'} Table Cleanup
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-900 dark:text-red-200 space-y-2">
+                  <p className="font-bold flex items-center gap-1.5 text-red-600 dark:text-red-400">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    WARNING: Permanent Data Deletion
+                  </p>
+                  <p className="leading-relaxed">
+                    This will permanently delete all <strong>{selectedTableToClear.count.toLocaleString()} records</strong> from the <strong>'{selectedTableToClear.name}'</strong> table in your {dbStorageMode === 'sqlite' ? 'local SQLite' : 'Supabase'} database. This action cannot be undone.
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <LockKeyhole className="w-3.5 h-3.5 text-amber-500" />
+                      Super Admin Passcode
+                    </label>
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={clearPasscode}
+                      onChange={(e) => setClearPasscode(e.target.value)}
+                      placeholder="Enter Super Admin passcode"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-red-500 transition"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Type <span className="font-mono font-bold text-red-600 dark:text-red-400">DELETE DATA</span> to confirm:
+                    </label>
+                    <input
+                      type="text"
+                      value={clearConfirmInput}
+                      onChange={(e) => setClearConfirmInput(e.target.value)}
+                      placeholder="DELETE DATA"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-red-500 transition"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedTableToClear(null); setClearConfirmInput(''); setClearPasscode(''); }}
+                    className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!clearPasscode.trim() || clearConfirmInput.trim() !== 'DELETE DATA' || isClearingTable}
+                    onClick={handleConfirmClearTable}
+                    className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-red-600/20"
+                  >
+                    {isClearingTable ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Deleting Records...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Confirm Clear Table</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Change Super Admin Passcode Modal */}
+          {showPasscodeModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+              <div className="w-full max-w-md bg-white dark:bg-[#0d1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-7 text-slate-900 dark:text-white shadow-2xl space-y-5 relative">
+                <button
+                  onClick={() => { setShowPasscodeModal(false); setPasscodeForm({ currentPasscode: '', newPasscode: '', confirmPasscode: '' }); }}
+                  className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-xl bg-slate-100 dark:bg-slate-800/60 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <Key className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                      Super Admin Passcode
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Stored one-way hashed (scrypt) in protected <code className="font-mono">system_settings</code>.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleUpdatePasscode} className="space-y-3.5">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Current Passcode</label>
+                    <input
+                      type="password"
+                      required
+                      autoComplete="off"
+                      value={passcodeForm.currentPasscode}
+                      onChange={(e) => setPasscodeForm({ ...passcodeForm, currentPasscode: e.target.value })}
+                      placeholder="Enter current passcode"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">New Passcode (min 6 chars)</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={passcodeForm.newPasscode}
+                      onChange={(e) => setPasscodeForm({ ...passcodeForm, newPasscode: e.target.value })}
+                      placeholder="Enter new passcode"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Confirm New Passcode</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={passcodeForm.confirmPasscode}
+                      onChange={(e) => setPasscodeForm({ ...passcodeForm, confirmPasscode: e.target.value })}
+                      placeholder="Re-enter new passcode"
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 transition"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => { setShowPasscodeModal(false); setPasscodeForm({ currentPasscode: '', newPasscode: '', confirmPasscode: '' }); }}
+                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold transition"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingPasscode}
+                      className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-bold transition flex items-center gap-2"
+                    >
+                      {savingPasscode ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                      <span>{savingPasscode ? 'Saving...' : 'Save Passcode'}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {showAddUserModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-red-500" />
+                Add Admin Account
+              </h3>
+              <button onClick={() => setShowAddUserModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateUser} className="space-y-4 text-xs">
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Full Name / Display Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Sarah Jenkins"
+                  value={userForm.displayName}
+                  onChange={(e) => setUserForm({ ...userForm, displayName: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Login Email *</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="e.g. sarah.jenkins@magiccard.corp"
+                  value={userForm.email}
+                  onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Corporate Role & System Permissions *</label>
+                <select
+                  required
+                  value={userForm.roleId}
+                  onChange={(e) => setUserForm({ ...userForm, roleId: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-medium"
+                >
+                  {availableRoles.length === 0 ? (
+                    <option value="">Loading system roles...</option>
+                  ) : (
+                    availableRoles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} {r.description ? `(${r.description})` : ''}
+                      </option>
+                    ))
+                  )}
+                </select>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                  Controls module privileges and permissions. Only Super Admins can add accounts and configure roles.
+                </p>
+              </div>
+
+
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                <label className="block text-slate-900 dark:text-white font-bold mb-1 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-500" /> Page & Module Accessibility Setup
+                </label>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                  Select which pages and modules this user can access in the portal:
+                </p>
+
+                <div className="space-y-2 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                  {systemPermissions.length === 0 ? (
+                    <div className="text-[11px] text-slate-400 italic">
+                      Standard module permissions (Dashboard, Employees, Card Designs, KIOSKs, Print History, Audit Logs, Settings) will apply after database migration.
+                    </div>
+                  ) : (
+                    systemPermissions.map((perm) => {
+                      const isChecked = userForm.permissionIds.includes(perm.id);
+                      return (
+                        <label
+                          key={perm.id}
+                          className={`flex items-start gap-2.5 p-2 rounded-lg border transition cursor-pointer ${isChecked
+                            ? 'bg-red-50/50 dark:bg-red-950/20 border-red-300 dark:border-red-800/60'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                            }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setUserForm({ ...userForm, permissionIds: [...userForm.permissionIds, perm.id] });
+                              } else {
+                                setUserForm({
+                                  ...userForm,
+                                  permissionIds: userForm.permissionIds.filter((id) => id !== perm.id),
+                                });
+                              }
+                            }}
+                            className="mt-0.5 rounded border-slate-300 dark:border-slate-700 text-red-600 focus:ring-red-500"
+                          />
+                          <div>
+                            <div className="font-semibold text-slate-900 dark:text-white text-xs">{perm.module}</div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400">{perm.description}</div>
+                          </div>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Initial Password * (min 12 chars)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  placeholder="Enter initial password..."
+                  value={userForm.password}
+                  onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddUserModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={userCreating}
+                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold shadow-md shadow-red-600/30 transition disabled:opacity-50"
+                >
+                  {userCreating ? 'Creating User...' : 'Create Account'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showEditUserModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Sliders className="w-5 h-5 text-blue-500" />
+                Edit Accessibility & Role ({editingUser?.displayName})
+              </h3>
+              <button onClick={() => setShowEditUserModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateUserPermissions} className="space-y-4 text-xs">
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Corporate Role</label>
+                <select
+                  required
+                  value={editUserForm.roleId}
+                  onChange={(e) => setEditUserForm({ ...editUserForm, roleId: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white font-medium"
+                >
+                  {availableRoles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} {r.description ? `(${r.description})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                <label className="block text-slate-900 dark:text-white font-bold mb-1 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-500" /> Page & Module Accessibility Checklist
+                </label>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                  Check or uncheck page module permissions for {editingUser?.email}:
+                </p>
+
+                <div className="space-y-2 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                  {systemPermissions.map((perm) => {
+                    const isChecked = editUserForm.permissionIds.includes(perm.id);
+                    return (
+                      <label
+                        key={perm.id}
+                        className={`flex items-start gap-2.5 p-2 rounded-lg border transition cursor-pointer ${isChecked
+                          ? 'bg-blue-50/50 dark:bg-blue-950/20 border-blue-300 dark:border-blue-800/60'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                          }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setEditUserForm({ ...editUserForm, permissionIds: [...editUserForm.permissionIds, perm.id] });
+                            } else {
+                              setEditUserForm({
+                                ...editUserForm,
+                                permissionIds: editUserForm.permissionIds.filter((id) => id !== perm.id),
+                              });
+                            }
+                          }}
+                          className="mt-0.5 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500"
+                        />
+                        <div>
+                          <div className="font-semibold text-slate-900 dark:text-white text-xs">{perm.module}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{perm.description}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEditUserModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={userUpdating}
+                  className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-md shadow-blue-600/30 transition disabled:opacity-50"
+                >
+                  {userUpdating ? 'Saving...' : 'Save Permissions'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ADD POSITION MODAL */}
+      {showAddPosModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Layers className="w-5 h-5 text-red-500" />
+                Add Corporate Job Position
+              </h3>
+              <button onClick={() => setShowAddPosModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreatePosition} className="space-y-4 text-xs">
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Position Title *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Senior Software Engineer"
+                  value={posForm.title}
+                  onChange={(e) => setPosForm({ ...posForm, title: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Department *</label>
+                <select
+                  value={posForm.departmentId}
+                  onChange={(e) => setPosForm({ ...posForm, departmentId: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
+                >
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">Access Level</label>
+                <select
+                  value={posForm.level}
+                  onChange={(e) => setPosForm({ ...posForm, level: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white"
+                >
+                  <option value="STANDARD">STANDARD</option>
+                  <option value="LEAD">LEAD</option>
+                  <option value="MANAGER">MANAGER</option>
+                  <option value="EXECUTIVE">EXECUTIVE</option>
+                </select>
+              </div>
+
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddPosModal(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold shadow-md shadow-red-600/30"
+                >
+                  Save Position
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
