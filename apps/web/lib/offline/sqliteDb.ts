@@ -483,6 +483,25 @@ function seedDefaultOfflineData(db: SqliteDatabase) {
       ).run(userId, roleId);
     }
   }
+
+  // Seed encrypted (scrypt one-way hashed) Super Admin table-cleanup passcode in protected system_settings
+  const existingPasscode = db
+    .prepare("SELECT id FROM system_settings WHERE key = 'super_admin_clear_passcode_hash' LIMIT 1")
+    .get();
+  if (!existingPasscode) {
+    const defaultPasscode = process.env.SUPER_ADMIN_CLEAR_PASSCODE || 'adminadmin2026';
+    const hashedPasscode = hashOfflinePassword(defaultPasscode);
+    db.prepare(
+      `INSERT OR IGNORE INTO system_settings (id, company_id, key, value, description, updated_at)
+       VALUES (?, ?, 'super_admin_clear_passcode_hash', ?, ?, ?)`
+    ).run(
+      '00000000-0000-4000-8000-000000000777',
+      companyId,
+      JSON.stringify(hashedPasscode),
+      'Hashed (scrypt) Super Admin passcode required to clear database tables.',
+      now
+    );
+  }
 }
 
 export function getSqliteDb(): SqliteDatabase {

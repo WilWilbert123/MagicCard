@@ -1,5 +1,69 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
+import { isOfflineMode } from '@/lib/offline/config';
+import { hashOfflinePassword, verifyOfflinePassword } from '@/lib/offline/sqliteDb';
+
+const SUPER_ADMIN_PASSCODE_KEY = 'super_admin_clear_passcode_hash';
+const DEFAULT_SUPER_ADMIN_PASSCODE = process.env.SUPER_ADMIN_CLEAR_PASSCODE || 'adminadmin2026';
+
+function extractStoredHash(rawValue: unknown): string {
+  if (!rawValue) return '';
+  if (typeof rawValue === 'string') {
+    const trimmed = rawValue.trim();
+    if (trimmed.startsWith('scrypt:')) return trimmed;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === 'string') return parsed.trim();
+      if (parsed && typeof parsed === 'object' && typeof (parsed as any).hash === 'string') {
+        return String((parsed as any).hash).trim();
+      }
+    } catch {
+      return trimmed.replace(/^"|"$/g, '');
+    }
+  }
+  if (typeof rawValue === 'object' && rawValue !== null && typeof (rawValue as any).hash === 'string') {
+    return String((rawValue as any).hash).trim();
+  }
+  return '';
+}
+
+async function getOrSeedSuperAdminPasscodeHash(supabase: ReturnType<typeof createAdminSupabaseClient>): Promise<{ id?: string; companyId?: string | null; hash: string }> {
+  const { data: existing } = await supabase
+    .from('system_settings')
+    .select('id, company_id, value')
+    .eq('key', SUPER_ADMIN_PASSCODE_KEY)
+    .limit(1)
+    .maybeSingle();
+
+  const existingHash = extractStoredHash(existing?.value);
+  if (existing && existingHash.startsWith('scrypt:')) {
+    return { id: existing.id, companyId: existing.company_id ?? null, hash: existingHash };
+  }
+
+  // Seed a one-way scrypt hash into protected system_settings so plaintext is never stored
+  const { data: company } = await supabase.from('companies').select('id').limit(1).maybeSingle();
+  const companyId = company?.id ?? null;
+  const freshHash = hashOfflinePassword(DEFAULT_SUPER_ADMIN_PASSCODE);
+  const now = new Date().toISOString();
+
+  if (existing?.id) {
+    await supabase
+      .from('system_settings')
+      .update({ value: freshHash, updated_at: now })
+      .eq('id', existing.id);
+    return { id: existing.id, companyId: existing.company_id ?? companyId, hash: freshHash };
+  }
+
+  await supabase.from('system_settings').insert({
+    company_id: companyId,
+    key: SUPER_ADMIN_PASSCODE_KEY,
+    value: freshHash,
+    description: 'Hashed (scrypt) Super Admin passcode required to clear database tables.',
+    updated_at: now,
+  });
+
+  return { companyId, hash: freshHash };
+}
 
 // Core Security & System Tables that are STRICTLY PROTECTED and can NEVER be cleared
 const PROTECTED_TABLES = [
@@ -97,7 +161,15 @@ export async function GET(req: NextRequest) {
       })
     );
 
-    return NextResponse.json({ success: true, data: tableCounts });
+    // Ensure the scrypt passcode hash is seeded in protected system_settings (never returned to client)
+    await getOrSeedSuperAdminPasscodeHash(supabase);
+
+    return NextResponse.json({
+      success: true,
+      data: tableCounts,
+      storageMode: isOfflineMode() ? 'sqlite' : 'supabase',
+      passcodeProtected: true,
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to fetch table metrics.' }, { status: 500 });
   }
@@ -106,16 +178,34 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { tableName, confirmationText } = body;
+    const { tableName, confirmationText, passcode } = body;
 
     if (!tableName || typeof tableName !== 'string') {
       return NextResponse.json({ error: 'Target table name is required.' }, { status: 400 });
+    }
+
+    if (!passcode || typeof passcode !== 'string' || !passcode.trim()) {
+      return NextResponse.json(
+        { error: 'Super Admin passcode is required to clear database tables.' },
+        { status: 401 }
+      );
     }
 
     if (confirmationText !== 'DELETE DATA') {
       return NextResponse.json(
         { error: 'Invalid confirmation text. You must type exact text "DELETE DATA" to proceed.' },
         { status: 400 }
+      );
+    }
+
+    const supabase = createAdminSupabaseClient();
+
+    // Verify Super Admin passcode against the one-way scrypt hash stored in system_settings
+    const { hash: storedHash } = await getOrSeedSuperAdminPasscodeHash(supabase);
+    if (!verifyOfflinePassword(passcode, storedHash)) {
+      return NextResponse.json(
+        { error: 'Invalid Super Admin passcode. Access denied.' },
+        { status: 401 }
       );
     }
 
@@ -138,8 +228,6 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-
-    const supabase = createAdminSupabaseClient();
 
     // 2. Cascade cleaning of foreign key dependencies if necessary
     if (tableConfig.dependencies && tableConfig.dependencies.length > 0) {
@@ -175,14 +263,85 @@ export async function POST(req: NextRequest) {
       });
     } catch {}
 
+    const dbLabel = isOfflineMode() ? 'Local SQLite' : 'Supabase';
+
     return NextResponse.json({
       success: true,
       tableName: normalizedTable,
       label: tableConfig.label,
       deletedRecords: count || 'All',
-      message: `Successfully cleared all records from Supabase table '${normalizedTable}' (${tableConfig.label}).`,
+      storageMode: isOfflineMode() ? 'sqlite' : 'supabase',
+      message: `Successfully cleared all records from ${dbLabel} table '${normalizedTable}' (${tableConfig.label}).`,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to clear database table.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const { currentPasscode, newPasscode } = body;
+
+    if (!currentPasscode || typeof currentPasscode !== 'string') {
+      return NextResponse.json({ error: 'Current Super Admin passcode is required.' }, { status: 400 });
+    }
+
+    if (!newPasscode || typeof newPasscode !== 'string' || newPasscode.trim().length < 6) {
+      return NextResponse.json(
+        { error: 'New passcode must be at least 6 characters long.' },
+        { status: 400 }
+      );
+    }
+
+    const supabase = createAdminSupabaseClient();
+    const { id, companyId, hash: storedHash } = await getOrSeedSuperAdminPasscodeHash(supabase);
+
+    if (!verifyOfflinePassword(currentPasscode, storedHash)) {
+      return NextResponse.json(
+        { error: 'Current Super Admin passcode is incorrect.' },
+        { status: 401 }
+      );
+    }
+
+    const nextHash = hashOfflinePassword(newPasscode.trim());
+    const now = new Date().toISOString();
+
+    if (id) {
+      const { error } = await supabase
+        .from('system_settings')
+        .update({ value: nextHash, updated_at: now })
+        .eq('id', id);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await supabase
+        .from('system_settings')
+        .upsert(
+          {
+            company_id: companyId ?? null,
+            key: SUPER_ADMIN_PASSCODE_KEY,
+            value: nextHash,
+            description: 'Hashed (scrypt) Super Admin passcode required to clear database tables.',
+            updated_at: now,
+          },
+          { onConflict: 'company_id,key' }
+        );
+      if (error) throw new Error(error.message);
+    }
+
+    try {
+      await supabase.from('audit_logs').insert({
+        action: 'SUPER_ADMIN_PASSCODE_UPDATED',
+        details: 'Super Admin updated the encrypted table-cleanup passcode.',
+        category: 'SYSTEM_MAINTENANCE',
+      });
+    } catch {}
+
+    return NextResponse.json({
+      success: true,
+      message: 'Super Admin passcode updated and saved encrypted.',
+    });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Failed to update Super Admin passcode.' }, { status: 500 });
   }
 }
