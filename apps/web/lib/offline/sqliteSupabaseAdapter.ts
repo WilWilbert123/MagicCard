@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getSqliteDb, SqliteDatabase } from './sqliteDb';
+import { getSqliteDb, SqliteDatabase, hashOfflinePassword } from './sqliteDb';
 import { getLocalUploadsDir } from './config';
 
 const JSON_COLUMNS = new Set([
@@ -633,17 +633,105 @@ function createLocalStorageAdapter() {
 }
 
 /**
- * Creates a Supabase-compatible client backed by local SQLite + local disk storage.
+ * Creates a Supabase-compatible client backed by local SQLite + local disk storage + local auth.admin.
  */
 export function createSqliteSupabaseClient(options?: { skipOutbox?: boolean }): any {
   const db = getSqliteDb();
   const skipOutbox = options?.skipOutbox === true;
+
+  const mapAuthUser = (row: Record<string, any>) => {
+    let meta: any = {};
+    if (typeof row.user_metadata === 'string') {
+      try { meta = JSON.parse(row.user_metadata); } catch {}
+    } else if (row.user_metadata && typeof row.user_metadata === 'object') {
+      meta = row.user_metadata;
+    }
+    return {
+      id: String(row.id),
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: String(row.email || ''),
+      email_confirmed_at: row.created_at || new Date().toISOString(),
+      user_metadata: { full_name: row.full_name || meta.full_name || '', ...meta },
+      app_metadata: { provider: 'local-offline', role: row.role_name || 'HR Admin' },
+      created_at: row.created_at || new Date().toISOString(),
+      updated_at: row.updated_at || new Date().toISOString(),
+      last_sign_in_at: row.updated_at || null,
+    };
+  };
 
   return {
     from(table: string) {
       return new SqliteQueryBuilder(db, table, skipOutbox);
     },
     storage: createLocalStorageAdapter(),
+    auth: {
+      admin: {
+        async listUsers() {
+          try {
+            const rows = db.prepare('SELECT * FROM local_auth_users ORDER BY created_at DESC').all();
+            return { data: { users: rows.map(mapAuthUser) }, error: null };
+          } catch (err: any) {
+            return { data: { users: [] }, error: { message: err?.message || 'Failed to list local users' } };
+          }
+        },
+        async createUser(params: { email: string; password: string; user_metadata?: Record<string, any> }) {
+          try {
+            const cleanEmail = String(params.email || '').trim().toLowerCase();
+            const existing = db.prepare('SELECT id FROM local_auth_users WHERE LOWER(email) = ? LIMIT 1').get(cleanEmail);
+            if (existing) {
+              return { data: { user: null }, error: { message: `User with email ${cleanEmail} already exists.` } };
+            }
+            const id = crypto.randomUUID();
+            const now = new Date().toISOString();
+            const fullName = String(params.user_metadata?.full_name || cleanEmail.split('@')[0]);
+            const passHash = hashOfflinePassword(params.password);
+
+            db.prepare(
+              `INSERT INTO local_auth_users (id, email, full_name, password_hash, role_name, user_metadata, created_at, updated_at)
+               VALUES (?, ?, ?, ?, 'HR Admin', ?, ?, ?)`
+            ).run(id, cleanEmail, fullName, passHash, JSON.stringify(params.user_metadata || { full_name: fullName }), now, now);
+
+            const created = db.prepare('SELECT * FROM local_auth_users WHERE id = ?').get(id);
+            return { data: { user: created ? mapAuthUser(created) : null }, error: null };
+          } catch (err: any) {
+            return { data: { user: null }, error: { message: err?.message || 'Failed to create local user' } };
+          }
+        },
+        async updateUserById(userId: string, attrs: { email?: string; password?: string; user_metadata?: Record<string, any> }) {
+          try {
+            const existing = db.prepare('SELECT * FROM local_auth_users WHERE id = ? LIMIT 1').get(userId);
+            if (!existing) {
+              return { data: { user: null }, error: { message: 'User not found in local SQLite.' } };
+            }
+            const now = new Date().toISOString();
+            const nextEmail = attrs.email ? attrs.email.trim().toLowerCase() : String(existing.email);
+            const nextName = attrs.user_metadata?.full_name ? String(attrs.user_metadata.full_name) : String(existing.full_name);
+            const nextHash = attrs.password ? hashOfflinePassword(attrs.password) : String(existing.password_hash);
+            const nextMeta = attrs.user_metadata
+              ? JSON.stringify(attrs.user_metadata)
+              : String(existing.user_metadata || '{}');
+
+            db.prepare(
+              `UPDATE local_auth_users SET email = ?, full_name = ?, password_hash = ?, user_metadata = ?, updated_at = ? WHERE id = ?`
+            ).run(nextEmail, nextName, nextHash, nextMeta, now, userId);
+
+            const updated = db.prepare('SELECT * FROM local_auth_users WHERE id = ?').get(userId);
+            return { data: { user: updated ? mapAuthUser(updated) : null }, error: null };
+          } catch (err: any) {
+            return { data: { user: null }, error: { message: err?.message || 'Failed to update local user' } };
+          }
+        },
+        async deleteUser(userId: string) {
+          try {
+            db.prepare('DELETE FROM local_auth_users WHERE id = ?').run(userId);
+            return { data: {}, error: null };
+          } catch (err: any) {
+            return { data: null, error: { message: err?.message || 'Failed to delete local user' } };
+          }
+        },
+      },
+    },
     rpc(fnName: string, params?: Record<string, any>) {
       // Support generate_kiosk_pairing_code offline
       if (fnName === 'generate_kiosk_pairing_code' && params?.p_kiosk_id) {
