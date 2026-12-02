@@ -1,6 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { User } from '@supabase/supabase-js';
+import {
+  LOCAL_SESSION_COOKIE,
+  verifyLocalSessionToken,
+  localSessionToSupabaseUser,
+} from '@/lib/offline/sessionToken';
 
 export interface UpdateSessionResult {
   response: NextResponse;
@@ -9,8 +14,8 @@ export interface UpdateSessionResult {
 
 /**
  * Refreshes the Supabase auth session cookie and returns the validated user.
- * The user is obtained via `getUser()` which performs a cryptographic server-side
- * JWT verification — NOT just a cookie presence check.
+ * In Hybrid Offline / Desktop Mode, verifies the signed HMAC local session cookie
+ * first so the app works seamlessly with zero internet connection.
  */
 export async function updateSession(request: NextRequest): Promise<UpdateSessionResult> {
   let response = NextResponse.next({
@@ -19,8 +24,30 @@ export async function updateSession(request: NextRequest): Promise<UpdateSession
     },
   });
 
+  // 1. Check signed local offline session cookie (Edge-safe HMAC-SHA256)
+  const localToken = request.cookies.get(LOCAL_SESSION_COOKIE)?.value;
+  if (localToken) {
+    const verifiedLocal = await verifyLocalSessionToken(localToken);
+    if (verifiedLocal) {
+      return {
+        response,
+        user: localSessionToSupabaseUser(verifiedLocal) as User,
+      };
+    }
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://mock-enterprise.supabase.co';
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'mock-anon-key';
+  const hasRealCloud =
+    Boolean(url) &&
+    !url.includes('mock-enterprise.supabase.co') &&
+    Boolean(anonKey) &&
+    !anonKey.includes('mock-');
+
+  // If in offline mode OR no .env.local Supabase config exists, skip cloud round-trip
+  if (process.env.MAGICCARD_OFFLINE_MODE === 'true' || !hasRealCloud) {
+    return { response, user: null };
+  }
 
   const supabase = createServerClient(url, anonKey, {
     cookies: {
@@ -37,11 +64,12 @@ export async function updateSession(request: NextRequest): Promise<UpdateSession
     },
   });
 
-  // IMPORTANT: getUser() performs a real JWT verification against Supabase's
-  // auth server. This is NOT just reading from the cookie — it's cryptographic.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  return { response, user };
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    return { response, user };
+  } catch {
+    return { response, user: null };
+  }
 }

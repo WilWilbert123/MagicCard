@@ -362,9 +362,64 @@ export default function CardDesignerPage() {
   const [saveSuccessNotice, setSaveSuccessNotice] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Logo file upload state & ref
+  // Logo / Image file upload state & refs
   const logoFileInputRef = useRef<HTMLInputElement>(null);
+  const quickImageInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+
+  const handleQuickAddUploadedImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsUploadingLogo(true);
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'images');
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.url) {
+        throw new Error(json.error || 'Failed to upload image');
+      }
+
+      addElement('IMAGE', {
+        name: file.name.replace(/\.[^/.]+$/, '') || 'Uploaded Image',
+        src: json.url,
+        width: 220,
+        height: 140,
+        objectFit: 'contain',
+      });
+
+      toast.success(
+        json.storageMode === 'offline'
+          ? `Image saved locally (${json.fileName}) and added to card!`
+          : 'Image uploaded and added to card!'
+      );
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result) {
+          addElement('IMAGE', {
+            name: file.name.replace(/\.[^/.]+$/, '') || 'Uploaded Image',
+            src: reader.result as string,
+            width: 220,
+            height: 140,
+            objectFit: 'contain',
+          });
+          toast.success('Image added to card!');
+        }
+      };
+      reader.readAsDataURL(file);
+    } finally {
+      setIsUploadingLogo(false);
+      e.target.value = '';
+    }
+  };
 
   const handleLogoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -374,6 +429,7 @@ export default function CardDesignerPage() {
       setIsUploadingLogo(true);
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('type', 'images');
 
       const res = await fetch('/api/upload', {
         method: 'POST',
@@ -382,22 +438,27 @@ export default function CardDesignerPage() {
 
       const json = await res.json();
       if (!res.ok || !json.url) {
-        throw new Error(json.error || 'Failed to upload logo');
+        throw new Error(json.error || 'Failed to upload image');
       }
 
       updateSelectedElement({ src: json.url } as any);
-      toast.success('Logo uploaded and saved to Supabase storage!');
-    } catch (err: any) {
+      toast.success(
+        json.storageMode === 'offline'
+          ? `Image saved locally (${json.fileName})!`
+          : 'Image uploaded and saved!'
+      );
+    } catch {
       const reader = new FileReader();
       reader.onload = () => {
         if (reader.result) {
           updateSelectedElement({ src: reader.result as string } as any);
-          toast.success('Logo loaded from local file!');
+          toast.success('Image loaded from local file!');
         }
       };
       reader.readAsDataURL(file);
     } finally {
       setIsUploadingLogo(false);
+      e.target.value = '';
     }
   };
 
@@ -1326,6 +1387,15 @@ export default function CardDesignerPage() {
             Card Elements
           </div>
 
+          {/* Hidden File Input for Quick Upload Image Element */}
+          <input
+            type="file"
+            ref={quickImageInputRef}
+            accept="image/*"
+            onChange={handleQuickAddUploadedImage}
+            className="hidden"
+          />
+
           <div className="space-y-1.5">
             {[
               { label: 'Standard Text', icon: <Type className="w-4 h-4 text-red-400" />, action: () => addElement('TEXT') },
@@ -1341,6 +1411,7 @@ export default function CardDesignerPage() {
               { label: 'TIN Number', icon: <Type className="w-4 h-4 text-cyan-400" />, action: () => addElement('TEXT', { text: 'TIN: {{employee.tinNumber}}', fontSize: 13, color: '#475569' }) },
               { label: 'Emergency Contact', icon: <Type className="w-4 h-4 text-amber-500" />, action: () => addElement('TEXT', { text: 'ICE: {{employee.emergencyContactName}} ({{employee.emergencyContactPhone}})', fontSize: 12, color: '#475569' }) },
               { label: 'Company Logo / Image', icon: <Landmark className="w-4 h-4 text-pink-400" />, action: () => addElement('IMAGE') },
+              { label: 'Upload Image', icon: <Upload className="w-4 h-4 text-sky-500" />, action: () => quickImageInputRef.current?.click() },
               { label: 'Employee Photo', icon: <ImageIcon className="w-4 h-4 text-red-500" />, action: () => addElement('EMPLOYEE_PHOTO') },
               { label: 'Employee Signature', icon: <PenTool className="w-4 h-4 text-emerald-500" />, action: () => addElement('IMAGE', { src: '{{employee.signatureUrl}}', width: 220, height: 60, objectFit: 'contain' }) },
               { label: 'HR Manager Signature', icon: <PenTool className="w-4 h-4 text-blue-500" />, action: () => addElement('IMAGE', { src: '{{employee.hrSignatureUrl}}', width: 220, height: 60, objectFit: 'contain' }) },
@@ -2076,7 +2147,7 @@ export default function CardDesignerPage() {
                     className="hidden"
                   />
 
-                  {/* Upload to Supabase Button */}
+                  {/* Upload Image / Logo Button */}
                   <button
                     type="button"
                     onClick={() => logoFileInputRef.current?.click()}
@@ -2084,7 +2155,7 @@ export default function CardDesignerPage() {
                     className="w-full py-2 px-3 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-semibold text-xs transition flex items-center justify-center gap-2 shadow-sm"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{isUploadingLogo ? 'Uploading to Supabase...' : 'Upload Logo File (Supabase Storage)'}</span>
+                    <span>{isUploadingLogo ? 'Saving Image...' : 'Upload Image / Logo File'}</span>
                   </button>
 
                   {/* Direct Image URL input */}

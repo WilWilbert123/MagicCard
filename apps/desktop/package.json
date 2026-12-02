@@ -1,0 +1,10 @@
+{
+  "name": "@workspace/desktop",
+  "version": "1.0.0",
+  "description": "MagicCard Enterprise ID System - Hybrid Offline Windows Desktop App",
+  "private": true,
+  "scripts": {
+    "seed": "node scripts/seed-from-supabase.mjs",
+    "build:win": "node scripts/prepare-bundle.mjs"
+  }
+}

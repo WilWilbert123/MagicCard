@@ -19,8 +19,15 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const requestedDeviceId = searchParams.get('deviceId')?.trim();
 
-    // In production web deployment, each client machine must supply its deviceId; fallback to host serial only in local dev
-    const targetSerialNumber = requestedDeviceId || (process.env.NODE_ENV === 'production' ? '' : getRealSystemSerialNumber());
+    // In cloud Vercel deployment, each client supplies deviceId; in local dev or Offline/Auto-Offline mode, read native Windows vol C: serial directly
+    const hasRealCloud =
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+      !String(process.env.NEXT_PUBLIC_SUPABASE_URL).includes('mock-enterprise.supabase.co');
+    const allowLocalHostSerial =
+      process.env.NODE_ENV !== 'production' ||
+      process.env.MAGICCARD_OFFLINE_MODE === 'true' ||
+      !hasRealCloud;
+    const targetSerialNumber = requestedDeviceId || (allowLocalHostSerial ? getRealSystemSerialNumber() : '');
     let parsedRecord: LicenseRecord | null = null;
 
     // 1. Primary check: Query dedicated system_licenses table specifically for this device
@@ -132,21 +139,40 @@ export async function POST(request: Request) {
 
     const admin = createAdminSupabaseClient();
 
-    // Check if device already has an existing license record in Supabase
-    const { data: existingLicense } = await admin
+    // Check all previously used licenses on this device
+    const { data: existingLicenses } = await admin
       .from('system_licenses')
       .select('*')
       .eq('product_number', targetProductId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .order('created_at', { ascending: false });
 
+    const existingList = Array.isArray(existingLicenses) ? existingLicenses : [];
+    const existingLicense = existingList[0] || null;
+
+    // Prevent reusing the exact same non-Lifetime duration key that was already used on this device
+    const alreadyUsedSameDurationKey = existingList.some(
+      (row: any) =>
+        row.product_key1 === key2_Duration &&
+        row.end_date !== 'Lifetime' &&
+        row.status !== 'Lifetime'
+    );
+
+    if (alreadyUsedSameDurationKey) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'This license key has already been used on this device. Please obtain a new renewal key.',
+        },
+        { status: 400 }
+      );
+    }
+
+    // Calculate the new license duration starting from TODAY so a 30-day renewal grants a full 30 days
     const validation = validateProductKeys(
       targetProductId,
       key1_Main,
       key2_Duration,
-      key3_SystemType,
-      existingLicense?.installation_date
+      key3_SystemType
     );
 
     if (!validation.valid || !validation.license) {
@@ -159,7 +185,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // VB.NET parity: Prevent reusing expired or older trial/duration keys
+    // Prevent downgrading to a shorter end date than an already-active future license
     if (existingLicense?.end_date && existingLicense.end_date !== 'Lifetime') {
       const prevEnd = new Date(existingLicense.end_date).getTime();
       const newEnd = validation.license.endDate === 'Lifetime' ? Infinity : new Date(validation.license.endDate).getTime();
@@ -167,7 +193,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             success: false,
-            error: 'This license key has already been used on this device. Please obtain a new renewal key.',
+            error: 'This license key does not extend your current expiration date. Please obtain a higher renewal key.',
           },
           { status: 400 }
         );

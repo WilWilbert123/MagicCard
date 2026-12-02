@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server';
 import { recordAuditLog } from '@/lib/audit/logger';
+import { isOfflineMode, hasCloudSupabaseConfig } from '@/lib/offline/config';
+import { authenticateOfflineUser, cacheOfflineUserCredentials } from '@/lib/offline/offlineAuth';
+import { LOCAL_SESSION_COOKIE, signLocalSessionToken } from '@/lib/offline/sessionToken';
 
 export async function POST(request: Request) {
   try {
@@ -15,10 +18,57 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = await createServerSupabaseClient();
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    let authedUser: any = null;
+    let localSessionToken: string | null = null;
+    let usedOfflineFallback = false;
 
-    if (error || !data.user) {
+    if (isOfflineMode()) {
+      // Hybrid Desktop Mode: try cloud Supabase Auth if reachable, else authenticate against local SQLite
+      let cloudSucceeded = false;
+      if (hasCloudSupabaseConfig()) {
+        try {
+          const supabase = await createServerSupabaseClient();
+          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          if (!error && data.user) {
+            authedUser = data.user;
+            cloudSucceeded = true;
+            const fullName = data.user.user_metadata?.full_name || email.split('@')[0];
+            cacheOfflineUserCredentials({
+              id: data.user.id,
+              email,
+              password,
+              fullName,
+              roleName: 'Super Admin',
+            });
+            localSessionToken = await signLocalSessionToken({
+              id: data.user.id,
+              email,
+              fullName,
+              roleName: 'Super Admin',
+            });
+          }
+        } catch (netErr) {
+          console.warn('[OfflineLogin] Cloud auth unreachable, falling back to local SQLite:', netErr);
+        }
+      }
+
+      if (!cloudSucceeded) {
+        const offlineResult = await authenticateOfflineUser(email, password);
+        if (offlineResult) {
+          authedUser = offlineResult.user;
+          localSessionToken = offlineResult.token;
+          usedOfflineFallback = true;
+        }
+      }
+    } else {
+      const supabase = await createServerSupabaseClient();
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (!error && data.user) {
+        authedUser = data.user;
+      }
+    }
+
+    if (!authedUser) {
       // Record failed login audit log
       await recordAuditLog({
         actorType: 'USER',
@@ -37,6 +87,8 @@ export async function POST(request: Request) {
         { status: 401 }
       );
     }
+
+    const data = { user: authedUser };
 
     // Auto-provision profile & roles via admin client if missing
     let userFullName = data.user.user_metadata?.full_name || email.split('@')[0];
@@ -96,19 +148,34 @@ export async function POST(request: Request) {
       entityType: 'Authentication',
       entityId: data.user.id,
       entityName: userFullName,
-      details: `User "${userFullName}" (${data.user.email}) successfully logged into HR Portal.`,
+      details: `User "${userFullName}" (${data.user.email}) successfully logged into HR Portal${usedOfflineFallback ? ' (Offline Mode)' : ''}.`,
       branchId: userBranchId,
       metadata: {
         branchName: userBranchName || 'SM Sorsogon City',
+        offlineMode: usedOfflineFallback,
       },
       ipAddress: request.headers.get('x-forwarded-for') || '127.0.0.1',
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
-      message: 'Authentication successful.',
+      message: usedOfflineFallback ? 'Authenticated in Offline Mode.' : 'Authentication successful.',
       user: data.user,
+      offlineMode: usedOfflineFallback,
     });
+
+    if (localSessionToken) {
+      response.cookies.set({
+        name: LOCAL_SESSION_COOKIE,
+        value: localSessionToken,
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    }
+
+    return response;
   } catch (err: any) {
     return NextResponse.json(
       { error: 'AUTH_ERROR', message: err.message || 'Authentication failed.' },
