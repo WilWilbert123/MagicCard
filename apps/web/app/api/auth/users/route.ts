@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { recordAuditLog } from '@/lib/audit/logger';
+import { getActiveServerEdition } from '@/lib/license/serverEdition';
 
 /**
  * Checks if the specified user has the "Super Admin" role directly from Supabase user_roles table.
@@ -204,10 +205,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Display name / Full name is required.' }, { status: 400 });
     }
 
-    // 1. Fetch current auth users to check for email duplication
+    // 1. Fetch current auth users to check for email duplication & edition account cap
     const { data: authUsers, error: listErr } = await admin.auth.admin.listUsers();
     if (listErr) {
       console.error('Failed to list auth users:', listErr);
+    }
+
+    const editionInfo = await getActiveServerEdition();
+    const currentAccountCount = authUsers?.users?.length ?? 0;
+    if (Number.isFinite(editionInfo.maxAccounts) && currentAccountCount >= editionInfo.maxAccounts) {
+      return NextResponse.json(
+        {
+          error: `Admin account limit reached (${editionInfo.maxAccounts} account${editionInfo.maxAccounts === 1 ? '' : 's'} max in ${editionInfo.edition}). Upgrade to Pro (up to 4) or Pro Smart (Unlimited).`,
+          code: 'EDITION_LIMIT_REACHED',
+          currentEdition: editionInfo.edition,
+          maxAccounts: editionInfo.maxAccounts,
+        },
+        { status: 403 }
+      );
     }
 
     const existingAuthUser = authUsers?.users?.find(

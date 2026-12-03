@@ -23,11 +23,21 @@ import {
   Info,
   X,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  Lock
 } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { OfflineSyncBadge } from '@/components/hr/OfflineSyncBadge';
 import type { KioskDevice, PrintJobRecord } from '@/lib/data/enterpriseStore';
+import {
+  EDITION_NAMES,
+  EditionFeature,
+  getEditionTier,
+  hasFeature,
+  getRequiredEditionForRoute,
+  canAccessRoute,
+} from '@/lib/license/licenseValidator';
+import { STORAGE_KEY_DEVICE_ID } from '@/lib/license/deviceFingerprint';
 
 type HeaderNotification = {
   id: string;
@@ -58,9 +68,59 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
   const [userPermissions, setUserPermissions] = useState<Array<{ code: string; module: string }> | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState<boolean>(true);
   const [showDevModal, setShowDevModal] = useState(false);
+  const [licenseEdition, setLicenseEdition] = useState<string>('Unlicensed');
+  const [licenseValid, setLicenseValid] = useState<boolean>(false);
+  const [licenseLoaded, setLicenseLoaded] = useState<boolean>(false);
 
   // If on login page, DO NOT render the sidebar, top navigation, or any protected UI
   const isLoginPage = pathname === '/hr/login';
+
+  useEffect(() => {
+    if (isLoginPage) return;
+
+    let cancelled = false;
+    const forceLogoutToLicenseScreen = async () => {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+      } catch {}
+      document.cookie = 'hr_auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      router.replace('/hr/login');
+      router.refresh();
+    };
+
+    const loadLicenseEdition = () => {
+      const savedDeviceId =
+        typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '' : '';
+      const qs = savedDeviceId ? `?deviceId=${encodeURIComponent(savedDeviceId)}&t=${Date.now()}` : `?t=${Date.now()}`;
+      fetch(`/api/license${qs}`, { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((json) => {
+          if (cancelled) return;
+          const data = json?.data;
+          if (!data || !data.isValid || !data.edition || data.edition === 'Unlicensed') {
+            setLicenseValid(false);
+            setLicenseEdition('Unlicensed');
+            forceLogoutToLicenseScreen();
+            return;
+          }
+          setLicenseValid(true);
+          setLicenseEdition(data.edition);
+        })
+        .catch(() => { })
+        .finally(() => {
+          if (!cancelled) setLicenseLoaded(true);
+        });
+    };
+
+    loadLicenseEdition();
+    window.addEventListener('license-updated', loadLicenseEdition);
+    window.addEventListener('focus', loadLicenseEdition);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('license-updated', loadLicenseEdition);
+      window.removeEventListener('focus', loadLicenseEdition);
+    };
+  }, [isLoginPage, pathname, router]);
 
   useEffect(() => {
     if (isLoginPage) return;
@@ -93,46 +153,65 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
 
   const [auditDispatches, setAuditDispatches] = useState<any[]>([]);
 
-  // Fetch real KIOSK fleet count, print jobs, and support dispatch audit logs
+  const hasKiosksFeature = hasFeature(licenseEdition, 'kiosks');
+  const hasPrintHistoryFeature = hasFeature(licenseEdition, 'printHistory');
+  const hasAuditLogsFeature = hasFeature(licenseEdition, 'auditLogs');
+  const editionTier = getEditionTier(licenseEdition) || 'proSmart';
+
+  // Fetch real KIOSK fleet count, print jobs, and support dispatch audit logs (only for unlocked edition features)
   useEffect(() => {
-    if (isLoginPage) return;
+    if (isLoginPage || !licenseLoaded) return;
 
-    fetch('/api/kiosks', { cache: 'no-store' })
-      .then(async (r) => {
-        if (!r.ok) throw new Error('Kiosks API request failed.');
-        return r.json();
-      })
-      .then((kioskJson) => {
-        const loadedKiosks = kioskJson.data ?? [];
-        setKiosks(loadedKiosks);
-        setKiosksCount(kioskJson.total ?? loadedKiosks.length);
-        setOnlineKiosksCount(kioskJson.onlineCount ?? loadedKiosks.filter((kiosk: KioskDevice) => kiosk.status === 'ONLINE').length);
-      })
-      .catch(() => {
-        setKiosksCount(0);
-        setOnlineKiosksCount(0);
-        setNotificationsError(true);
-      });
+    if (hasKiosksFeature) {
+      fetch('/api/kiosks', { cache: 'no-store' })
+        .then(async (r) => {
+          if (!r.ok) throw new Error('Kiosks API request failed.');
+          return r.json();
+        })
+        .then((kioskJson) => {
+          const loadedKiosks = kioskJson.data ?? [];
+          setKiosks(loadedKiosks);
+          setKiosksCount(kioskJson.total ?? loadedKiosks.length);
+          setOnlineKiosksCount(kioskJson.onlineCount ?? loadedKiosks.filter((kiosk: KioskDevice) => kiosk.status === 'ONLINE').length);
+        })
+        .catch(() => {
+          setKiosksCount(0);
+          setOnlineKiosksCount(0);
+          setNotificationsError(true);
+        });
+    } else {
+      setKiosks([]);
+      setKiosksCount(0);
+      setOnlineKiosksCount(0);
+    }
 
-    fetch('/api/print-jobs', { cache: 'no-store' })
-      .then(async (r) => {
-        if (!r.ok) throw new Error('Print jobs API request failed.');
-        return r.json();
-      })
-      .then((printJobJson) => setPrintJobs(printJobJson.data ?? []))
-      .catch(() => setNotificationsError(true));
+    if (hasPrintHistoryFeature) {
+      fetch('/api/print-jobs', { cache: 'no-store' })
+        .then(async (r) => {
+          if (!r.ok) throw new Error('Print jobs API request failed.');
+          return r.json();
+        })
+        .then((printJobJson) => setPrintJobs(printJobJson.data ?? []))
+        .catch(() => setNotificationsError(true));
+    } else {
+      setPrintJobs([]);
+    }
 
-    fetch('/api/audit-logs', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (json?.data) {
-          const supportRequests = json.data.filter(
-            (log: any) => log.action === 'HR_ASSISTANCE_REQUESTED' || (log.actorType === 'KIOSK' && log.details?.includes('HR ASSISTANCE'))
-          );
-          setAuditDispatches(supportRequests);
-        }
-      })
-      .catch(() => { });
+    if (hasAuditLogsFeature) {
+      fetch('/api/audit-logs', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (json?.data) {
+            const supportRequests = json.data.filter(
+              (log: any) => log.action === 'HR_ASSISTANCE_REQUESTED' || (log.actorType === 'KIOSK' && log.details?.includes('HR ASSISTANCE'))
+            );
+            setAuditDispatches(supportRequests);
+          }
+        })
+        .catch(() => { });
+    } else {
+      setAuditDispatches([]);
+    }
 
     fetch('/api/branches')
       .then((r) => r.json())
@@ -141,7 +220,9 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
       })
       .catch(() => { });
 
-    // Poll support dispatches every 8 seconds for real-time alerts
+    if (!hasAuditLogsFeature) return;
+
+    // Poll support dispatches every 8 seconds for real-time alerts (Pro Smart only)
     const pollInterval = setInterval(() => {
       fetch('/api/audit-logs', { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -157,7 +238,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
     }, 8000);
 
     return () => clearInterval(pollInterval);
-  }, [isLoginPage]);
+  }, [isLoginPage, licenseLoaded, hasKiosksFeature, hasPrintHistoryFeature, hasAuditLogsFeature]);
 
   const notifications: HeaderNotification[] = [
     ...auditDispatches.map((log: any) => ({
@@ -210,7 +291,35 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  const allNavItems = [
+  // Never flash protected pages or Pro Smart UI while license is missing/cleared
+  if (!licenseLoaded || !licenseValid) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${isDark ? 'bg-[#0b0f17] text-white' : 'bg-slate-50 text-slate-900'}`}>
+        <div className="text-center space-y-2">
+          <div className="w-8 h-8 border-2 border-red-600 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {licenseLoaded ? 'License cleared — redirecting to activation...' : 'Verifying license edition...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const allNavItems: Array<{
+    name: string;
+    href: string;
+    icon: any;
+    code: string;
+    module: string;
+    requiredFeature?: EditionFeature;
+    subItems?: Array<{
+      name: string;
+      href: string;
+      icon: any;
+      badge?: string;
+      requiredFeature?: EditionFeature;
+    }>;
+  }> = [
     { name: 'Dashboard', href: '/hr/dashboard', icon: LayoutDashboard, code: 'dashboard:view', module: 'Dashboard' },
     {
       name: 'Employees',
@@ -220,29 +329,44 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
       module: 'Employees',
       subItems: [
         { name: 'Directory', href: '/hr/employees', icon: Users },
-        { name: 'Mass Print ID', href: '/hr/employees/mass-print', icon: Printer, badge: 'Group' },
+        { name: 'Mass Print ID', href: '/hr/employees/mass-print', icon: Printer, badge: 'Group', requiredFeature: 'massPrint' },
       ],
     },
     { name: 'Card Designs', href: '/hr/card-designs', icon: Palette, code: 'card_designs:manage', module: 'Card Designs' },
-    { name: 'KIOSKs', href: '/hr/kiosks', icon: Monitor, code: 'kiosks:manage', module: 'KIOSKs Fleet' },
-    { name: 'Print History', href: '/hr/print-history', icon: Printer, code: 'print_history:view', module: 'Print History' },
-    { name: 'Audit Logs', href: '/hr/audit-logs', icon: FileText, code: 'audit_logs:view', module: 'Audit Logs' },
+    { name: 'KIOSKs', href: '/hr/kiosks', icon: Monitor, code: 'kiosks:manage', module: 'KIOSKs Fleet', requiredFeature: 'kiosks' },
+    { name: 'Print History', href: '/hr/print-history', icon: Printer, code: 'print_history:view', module: 'Print History', requiredFeature: 'printHistory' },
+    { name: 'Audit Logs', href: '/hr/audit-logs', icon: FileText, code: 'audit_logs:view', module: 'Audit Logs', requiredFeature: 'auditLogs' },
     { name: 'Settings', href: '/hr/settings', icon: Settings, code: 'settings:manage', module: 'Settings' },
   ];
 
-  // Filter sidebar items according to user permissions
-  const navItems = allNavItems.filter((item) => {
-    if (isSuperAdmin) return true;
-    if (!userPermissions || userPermissions.length === 0) return true;
+  // Filter sidebar items by license edition first, then by user permissions
+  const navItems = allNavItems
+    .filter((item) => !item.requiredFeature || hasFeature(licenseEdition, item.requiredFeature))
+    .map((item) => {
+      if (!item.subItems) return item;
+      const allowedSubItems = item.subItems.filter(
+        (sub) => !sub.requiredFeature || hasFeature(licenseEdition, sub.requiredFeature)
+      );
+      return {
+        ...item,
+        subItems: allowedSubItems.length > 1 ? allowedSubItems : undefined,
+      };
+    })
+    .filter((item) => {
+      if (isSuperAdmin) return true;
+      if (!userPermissions || userPermissions.length === 0) return true;
 
-    return userPermissions.some(
-      (p) =>
-        p.code === item.code ||
-        p.module === item.module ||
-        p.module?.toLowerCase() === item.name.toLowerCase() ||
-        (item.name === 'KIOSKs' && p.module?.toLowerCase().includes('kiosk'))
-    );
-  });
+      return userPermissions.some(
+        (p) =>
+          p.code === item.code ||
+          p.module === item.module ||
+          p.module?.toLowerCase() === item.name.toLowerCase() ||
+          (item.name === 'KIOSKs' && p.module?.toLowerCase().includes('kiosk'))
+      );
+    });
+
+  const routeRequirement = getRequiredEditionForRoute(pathname);
+  const isRouteBlockedByEdition = licenseLoaded && !canAccessRoute(licenseEdition, pathname);
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-[#0b0f17] text-white' : 'bg-slate-50 text-slate-900'}`}>
@@ -256,9 +380,22 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
               alt="Bismac Card System"
               className="w-8 h-8 rounded-lg object-contain"
             />
-            <div>
-              <div className="font-bold text-sm tracking-tight text-slate-900 dark:text-white">Bismac Card System</div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400">Enterprise HR Suite</div>
+            <div className="min-w-0">
+              <div className="font-bold text-sm tracking-tight text-slate-900 dark:text-white truncate">Bismac Card System</div>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span
+                  className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${
+                    editionTier === 'classic'
+                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                      : editionTier === 'pro'
+                        ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60'
+                        : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/60'
+                  }`}
+                >
+                  {editionTier === 'classic' ? 'Classic' : editionTier === 'pro' ? 'Pro' : 'Pro Smart'}
+                </span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Edition</span>
+              </div>
             </div>
           </div>
 
@@ -507,15 +644,17 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
                     </div>
                   )}
 
-                  <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-700">
-                    <Link
-                      href="/hr/audit-logs"
-                      onClick={() => setIsNotificationsOpen(false)}
-                      className="text-[10px] font-semibold text-red-600 dark:text-red-400 hover:underline"
-                    >
-                      View audit logs
-                    </Link>
-                  </div>
+                  {hasAuditLogsFeature && (
+                    <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-700">
+                      <Link
+                        href="/hr/audit-logs"
+                        onClick={() => setIsNotificationsOpen(false)}
+                        className="text-[10px] font-semibold text-red-600 dark:text-red-400 hover:underline"
+                      >
+                        View audit logs
+                      </Link>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -535,7 +674,42 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
 
         {/* Body View */}
         <main className="p-6 flex-1 overflow-y-auto bg-slate-50/70 dark:bg-[#0b0f17] transition-colors duration-300">
-          {children}
+          {isRouteBlockedByEdition && routeRequirement ? (
+            <div className="max-w-lg mx-auto mt-16 p-8 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-5">
+              <div className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
+                <Lock className="w-7 h-7" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  {routeRequirement.label} is Locked
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  This module requires{' '}
+                  <strong className="text-red-600 dark:text-red-400">
+                    {EDITION_NAMES[routeRequirement.requiredTier]}
+                  </strong>
+                  . Your workstation is currently activated on{' '}
+                  <strong className="text-slate-900 dark:text-white">{licenseEdition}</strong>.
+                </p>
+              </div>
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <Link
+                  href="/hr/dashboard"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-semibold transition"
+                >
+                  Back to Dashboard
+                </Link>
+                <Link
+                  href="/hr/settings"
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition shadow-md shadow-red-600/20"
+                >
+                  Open Settings
+                </Link>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
 

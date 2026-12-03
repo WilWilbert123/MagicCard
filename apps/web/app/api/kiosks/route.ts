@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireAuth } from '@/lib/auth/require-auth';
+import { requireEditionFeature } from '@/lib/license/serverEdition';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -17,6 +18,9 @@ async function getSupabaseClient() {
 export async function GET() {
   const auth = await requireAuth();
   if (!auth.authenticated) return auth.response;
+
+  const editionCheck = await requireEditionFeature('kiosks');
+  if (!editionCheck.allowed) return editionCheck.response;
 
   try {
     const supabase = await getSupabaseClient();
@@ -256,6 +260,9 @@ export async function PATCH(request: Request) {
 export async function POST(request: Request) {
   const auth = await requireAuth();
   if (!auth.authenticated) return auth.response;
+
+  const editionCheck = await requireEditionFeature('kiosks');
+  if (!editionCheck.allowed) return editionCheck.response;
 
   try {
     const body = await request.json();

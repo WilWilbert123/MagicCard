@@ -40,7 +40,18 @@ async function main() {
 
   fs.mkdirSync(installerRootDir, { recursive: true });
   if (fs.existsSync(bundleDir)) {
-    fs.rmSync(bundleDir, { recursive: true, force: true });
+    try {
+      fs.rmSync(bundleDir, { recursive: true, force: true });
+    } catch (rmErr) {
+      if (rmErr && (rmErr.code === 'EPERM' || rmErr.code === 'EBUSY')) {
+        // Folder handle is open (e.g. Windows Explorer); clean all entries inside instead
+        for (const entry of fs.readdirSync(bundleDir)) {
+          fs.rmSync(path.join(bundleDir, entry), { recursive: true, force: true });
+        }
+      } else {
+        throw rmErr;
+      }
+    }
   }
   fs.mkdirSync(bundleDir, { recursive: true });
 
@@ -113,6 +124,8 @@ echo.
 echo [1/4] Stopping running Bismac Card processes...
 taskkill /F /IM MagicCardDesktop.exe >nul 2>&1
 taskkill /F /IM KioskAgent.exe >nul 2>&1
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+timeout /t 1 >nul
 
 echo [2/4] Removing Desktop and Start Menu shortcuts...
 powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop'); $p=[Environment]::GetFolderPath('Programs'); @($d+'\\Bismac Card.lnk', $d+'\\MagicCard ID System.lnk', $p+'\\Bismac Card.lnk', $p+'\\MagicCard ID System.lnk') | ForEach-Object { if (Test-Path $_) { Remove-Item $_ -Force } }"
@@ -151,8 +164,16 @@ echo.
 set "INSTALL_DIR=%LocalAppData%\\MagicCardDesktop"
 set "DATA_DIR=%ProgramData%\\MagicCard"
 
+echo [0/4] Stopping any running Bismac Card processes...
+taskkill /F /IM MagicCardDesktop.exe >nul 2>&1
+taskkill /F /IM KioskAgent.exe >nul 2>&1
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+timeout /t 1 >nul
+
 echo [1/4] Installing application files to %INSTALL_DIR%...
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
+if exist "%INSTALL_DIR%\\web-server\\.next" rmdir /S /Q "%INSTALL_DIR%\\web-server\\.next" >nul 2>&1
+if exist "%INSTALL_DIR%\\web-server\\apps\\web\\.next" rmdir /S /Q "%INSTALL_DIR%\\web-server\\apps\\web\\.next" >nul 2>&1
 robocopy "%~dp0." "%INSTALL_DIR%" /E /NFL /NDL /NJH /NJS /nc /ns /np >nul
 
 echo [2/4] Setting up local SQLite database...

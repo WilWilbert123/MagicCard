@@ -24,10 +24,13 @@ import {
   Upload,
   AlertCircle,
   FileText,
+  Lock,
 } from 'lucide-react';
 import { toast } from '@/components/ui/Toast';
 import { resolveDataBinding } from '@workspace/card-engine';
 import { createFallbackEmployee, DEFAULT_AVATAR_PLACEHOLDER, DEFAULT_CR80_TEMPLATE } from '@/lib/data/enterpriseStore';
+import { EDITION_NAMES, getMaxTemplates } from '@/lib/license/licenseValidator';
+import { STORAGE_KEY_DEVICE_ID } from '@/lib/license/deviceFingerprint';
 
 interface BranchOption {
   id: string;
@@ -391,6 +394,23 @@ export default function HrCardDesignsPage() {
   const [loading, setLoading] = useState(true);
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const [systemSettings, setSystemSettings] = useState<any>(null);
+  const [licenseEdition, setLicenseEdition] = useState<string>(EDITION_NAMES.proSmart);
+  const maxTemplates = getMaxTemplates(licenseEdition);
+  const atTemplateLimit = Number.isFinite(maxTemplates) && templates.length >= maxTemplates;
+
+  useEffect(() => {
+    const savedDeviceId =
+      typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '' : '';
+    const qs = savedDeviceId ? `?deviceId=${encodeURIComponent(savedDeviceId)}&t=${Date.now()}` : `?t=${Date.now()}`;
+    fetch(`/api/license${qs}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.data?.edition && json.data.edition !== 'Unlicensed') {
+          setLicenseEdition(json.data.edition);
+        }
+      })
+      .catch(() => { });
+  }, []);
 
   // Branch filter state
   const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>('ALL');
@@ -700,6 +720,12 @@ export default function HrCardDesignsPage() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <button
+            disabled={atTemplateLimit}
+            title={
+              atTemplateLimit
+                ? `Template limit reached (${maxTemplates} max in ${licenseEdition}). Upgrade to Pro (5) or Pro Smart (Unlimited).`
+                : 'Import Template (JSON)'
+            }
             onClick={() => {
               setShowImportModal(true);
               setImportError('');
@@ -710,16 +736,23 @@ export default function HrCardDesignsPage() {
               setImportBranchId('ALL');
               setImportIsDefault(false);
             }}
-            className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-xs transition flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-xs transition flex items-center gap-1.5"
           >
             <Upload className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
             <span>Import Template</span>
           </button>
           <button
+            disabled={atTemplateLimit}
+            title={
+              atTemplateLimit
+                ? `Template limit reached (${maxTemplates} max in ${licenseEdition}). Upgrade to Pro (5) or Pro Smart (Unlimited).`
+                : 'Create Branch Template'
+            }
             onClick={() => setShowCreateModal(true)}
-            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold shadow-md shadow-red-600/20 transition flex items-center gap-1.5"
+            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md shadow-red-600/20 transition flex items-center gap-1.5"
           >
-            <Plus className="w-4 h-4" /> Create Branch Template
+            <Plus className="w-4 h-4" />
+            {atTemplateLimit ? `Limit Reached (${maxTemplates} Max)` : 'Create Branch Template'}
           </button>
         </div>
       </div>
@@ -789,6 +822,8 @@ export default function HrCardDesignsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredTemplates.map((tpl) => {
             const isSelected = tpl.id === activeTemplateId;
+            const globalIndex = templates.findIndex((t) => t.id === tpl.id);
+            const isLockedByEdition = Number.isFinite(maxTemplates) && globalIndex >= maxTemplates;
 
             return (
               <div
@@ -925,12 +960,21 @@ export default function HrCardDesignsPage() {
                       </button>
                     )}
 
-                    <Link
-                      href={`/hr/card-designs/${tpl.id}/designer`}
-                      className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold flex items-center gap-1 transition shadow-xs shrink-0"
-                    >
-                      <Edit3 className="w-3 h-3" /> Designer <ArrowUpRight className="w-3 h-3" />
-                    </Link>
+                    {isLockedByEdition ? (
+                      <span
+                        title={`Editable template limit (${maxTemplates} max in ${licenseEdition}). Upgrade to Pro (5) or Pro Smart (Unlimited) to edit more templates.`}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-semibold flex items-center gap-1 cursor-not-allowed shrink-0 border border-slate-300 dark:border-slate-700"
+                      >
+                        <Lock className="w-3 h-3" /> Locked
+                      </span>
+                    ) : (
+                      <Link
+                        href={`/hr/card-designs/${tpl.id}/designer`}
+                        className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold flex items-center gap-1 transition shadow-xs shrink-0"
+                      >
+                        <Edit3 className="w-3 h-3" /> Designer <ArrowUpRight className="w-3 h-3" />
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>

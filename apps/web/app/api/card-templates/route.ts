@@ -4,6 +4,7 @@ import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/sup
 import { requireAuth } from '@/lib/auth/require-auth';
 import { recordAuditLog } from '@/lib/audit/logger';
 import { DEFAULT_CR80_TEMPLATE } from '@/lib/data/enterpriseStore';
+import { getActiveServerEdition } from '@/lib/license/serverEdition';
 
 export async function GET() {
   try {
@@ -74,6 +75,23 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminSupabaseClient();
+
+    // Enforce license edition card template cap (Classic Edition = max 1 template)
+    const editionInfo = await getActiveServerEdition();
+    if (Number.isFinite(editionInfo.maxTemplates)) {
+      const { count } = await admin.from('card_templates').select('*', { count: 'exact', head: true });
+      if ((count ?? 0) >= editionInfo.maxTemplates) {
+        return NextResponse.json(
+          {
+            error: `Card design template limit reached (${editionInfo.maxTemplates} template max in ${editionInfo.edition}). Upgrade to Pro or Pro Smart Edition for unlimited custom templates.`,
+            code: 'EDITION_LIMIT_REACHED',
+            currentEdition: editionInfo.edition,
+            maxTemplates: editionInfo.maxTemplates,
+          },
+          { status: 403 }
+        );
+      }
+    }
 
     // Get company ID
     let companyId = body.companyId;

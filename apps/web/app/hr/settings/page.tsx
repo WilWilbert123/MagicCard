@@ -3,6 +3,14 @@
 import { useState, useEffect } from 'react';
 import { toast } from '@/components/ui/Toast';
 import {
+  EDITION_NAMES,
+  canAccessSettingsTab,
+  hasFeature,
+  getMaxAccounts,
+  getMaxBranches,
+} from '@/lib/license/licenseValidator';
+import { STORAGE_KEY_DEVICE_ID } from '@/lib/license/deviceFingerprint';
+import {
   Settings,
   Building2,
   Shield,
@@ -53,6 +61,9 @@ export default function HrSettingsPage() {
   });
 
   // Database Maintenance State
+  const [licenseEdition, setLicenseEdition] = useState<string>(EDITION_NAMES.proSmart);
+  const maxAccounts = getMaxAccounts(licenseEdition);
+  const maxBranches = getMaxBranches(licenseEdition);
   const [tableMetrics, setTableMetrics] = useState<Record<string, { count: number; isProtected: boolean; label: string }>>({});
   const [dbStorageMode, setDbStorageMode] = useState<'sqlite' | 'supabase'>('supabase');
   const [loadingMetrics, setLoadingMetrics] = useState(false);
@@ -83,10 +94,30 @@ export default function HrSettingsPage() {
   };
 
   useEffect(() => {
-    if (activeTab === 'DATABASE') {
+    const savedDeviceId =
+      typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '' : '';
+    const qs = savedDeviceId ? `?deviceId=${encodeURIComponent(savedDeviceId)}&t=${Date.now()}` : `?t=${Date.now()}`;
+    fetch(`/api/license${qs}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.data?.edition && json.data.edition !== 'Unlicensed') {
+          setLicenseEdition(json.data.edition);
+        }
+      })
+      .catch(() => { });
+  }, []);
+
+  useEffect(() => {
+    if (!canAccessSettingsTab(licenseEdition, activeTab)) {
+      setActiveTab('POLICIES');
+    }
+  }, [licenseEdition, activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'DATABASE' && canAccessSettingsTab(licenseEdition, 'DATABASE')) {
       loadTableMetrics();
     }
-  }, [activeTab]);
+  }, [activeTab, licenseEdition]);
 
   const handleConfirmClearTable = async () => {
     if (!selectedTableToClear) return;
@@ -824,7 +855,7 @@ export default function HrSettingsPage() {
       </div>
 
       {/* Tabs Switcher */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-2">
+      <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-800 gap-2">
         <button
           onClick={() => setActiveTab('POLICIES')}
           className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'POLICIES'
@@ -832,53 +863,63 @@ export default function HrSettingsPage() {
             : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
         >
-          <Shield className="w-4 h-4" /> KIOSK & Print Policies
+          <Shield className="w-4 h-4" /> {hasFeature(licenseEdition, 'kiosks') ? 'KIOSK & Print Policies' : 'Print Policies'}
         </button>
-        <button
-          onClick={() => setActiveTab('BRANCHES')}
-          className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'BRANCHES'
-            ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
-            : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-        >
-          <Building2 className="w-4 h-4" /> Branches ({branches.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('DEPARTMENTS')}
-          className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'DEPARTMENTS'
-            ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
-            : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-        >
-          <Briefcase className="w-4 h-4" /> Departments ({departments.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('POSITIONS')}
-          className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'POSITIONS'
-            ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
-            : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-        >
-          <Layers className="w-4 h-4" /> Job Positions ({positions.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('ACCOUNT')}
-          className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'ACCOUNT'
-            ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
-            : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-        >
-          <User className="w-4 h-4" /> Account
-        </button>
-        <button
-          onClick={() => setActiveTab('DATABASE')}
-          className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'DATABASE'
-            ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
-            : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-            }`}
-        >
-          <Database className="w-4 h-4 text-red-500" /> Clear Tables (Super Admin)
-        </button>
+        {canAccessSettingsTab(licenseEdition, 'BRANCHES') && (
+          <button
+            onClick={() => setActiveTab('BRANCHES')}
+            className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'BRANCHES'
+              ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
+              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+          >
+            <Building2 className="w-4 h-4" /> Branches ({branches.length})
+          </button>
+        )}
+        {canAccessSettingsTab(licenseEdition, 'DEPARTMENTS') && (
+          <button
+            onClick={() => setActiveTab('DEPARTMENTS')}
+            className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'DEPARTMENTS'
+              ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
+              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+          >
+            <Briefcase className="w-4 h-4" /> Departments ({departments.length})
+          </button>
+        )}
+        {canAccessSettingsTab(licenseEdition, 'POSITIONS') && (
+          <button
+            onClick={() => setActiveTab('POSITIONS')}
+            className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'POSITIONS'
+              ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
+              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+          >
+            <Layers className="w-4 h-4" /> Job Positions ({positions.length})
+          </button>
+        )}
+        {canAccessSettingsTab(licenseEdition, 'ACCOUNT') && (
+          <button
+            onClick={() => setActiveTab('ACCOUNT')}
+            className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'ACCOUNT'
+              ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
+              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+          >
+            <User className="w-4 h-4" /> Account
+          </button>
+        )}
+        {canAccessSettingsTab(licenseEdition, 'DATABASE') && (
+          <button
+            onClick={() => setActiveTab('DATABASE')}
+            className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${activeTab === 'DATABASE'
+              ? 'border-red-600 text-red-600 dark:border-red-500 dark:text-red-400 font-bold'
+              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+          >
+            <Database className="w-4 h-4 text-red-500" /> Clear Tables (Super Admin)
+          </button>
+        )}
       </div>
 
       {/* TAB 4: ACCOUNT */}
@@ -1034,20 +1075,32 @@ export default function HrSettingsPage() {
           <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-red-500" />
-                  HR Corporate Admin Accounts (Supabase Auth)
+                  HR Corporate Admin Accounts
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    {Number.isFinite(maxAccounts) ? `${adminUsers.length} / ${maxAccounts} (${licenseEdition})` : `${adminUsers.length} / Unlimited`}
+                  </span>
                 </h2>
                 <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">
-                  Manage backend HR administrator accounts authenticated via Supabase Auth and assign corporate RBAC roles.
+                  Manage backend HR administrator accounts and assign corporate RBAC roles.
                 </p>
               </div>
               {isSuperAdmin && (
                 <button
                   onClick={() => setShowAddUserModal(true)}
-                  className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold shadow-md shadow-red-600/20 transition flex items-center gap-1.5 self-start sm:self-auto"
+                  disabled={Number.isFinite(maxAccounts) && adminUsers.length >= maxAccounts}
+                  title={
+                    Number.isFinite(maxAccounts) && adminUsers.length >= maxAccounts
+                      ? `Account limit reached (${maxAccounts} max in ${licenseEdition}). Upgrade to Pro (up to 4) or Pro Smart (Unlimited).`
+                      : 'Add HR Admin Account'
+                  }
+                  className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md shadow-red-600/20 transition flex items-center gap-1.5 self-start sm:self-auto"
                 >
-                  <UserPlus className="w-4 h-4" /> Add HR Admin Account
+                  <UserPlus className="w-4 h-4" />
+                  {Number.isFinite(maxAccounts) && adminUsers.length >= maxAccounts
+                    ? `Limit Reached (${maxAccounts} Max)`
+                    : 'Add HR Admin Account'}
                 </button>
               )}
             </div>
@@ -1189,7 +1242,8 @@ export default function HrSettingsPage() {
       {/* TAB 1: POLICIES */}
       {activeTab === 'POLICIES' && (
         <form onSubmit={handleSavePolicies} className="space-y-6">
-          {/* KIOSK Policy Settings */}
+          {/* KIOSK Policy Settings (Pro Smart only) */}
+          {hasFeature(licenseEdition, 'kiosks') && (
           <div className="rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 p-6 space-y-4 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Shield className="w-4 h-4 text-red-500" />
@@ -1228,8 +1282,10 @@ export default function HrSettingsPage() {
               />
             </div>
           </div>
+          )}
 
-          {/* Cross-Branch Card Printing Policy */}
+          {/* Cross-Branch Card Printing Policy (Pro & Pro Smart) */}
+          {hasFeature(licenseEdition, 'multiBranch') && (
           <div className="rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 p-6 space-y-4 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
@@ -1272,6 +1328,7 @@ export default function HrSettingsPage() {
               </label>
             </div>
           </div>
+          )}
 
           {/* Physical Print & Dimensions Defaults */}
           <div className="rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 p-6 space-y-4 shadow-sm">
@@ -1464,16 +1521,30 @@ export default function HrSettingsPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">Branch Locations</h2>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                Branch Locations
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  {Number.isFinite(maxBranches) ? `${branches.length} / ${maxBranches} (${licenseEdition})` : `${branches.length} / Unlimited`}
+                </span>
+              </h2>
               <p className="text-slate-500 dark:text-slate-400 text-xs">
-                Physical branch sites where employees belong and KIOSKs are deployed.
+                Physical branch sites where employees belong{hasFeature(licenseEdition, 'kiosks') ? ' and KIOSKs are deployed' : ''}.
               </p>
             </div>
             <button
               onClick={() => setShowAddBranchModal(true)}
-              className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold shadow-md shadow-red-600/20 transition flex items-center gap-1.5"
+              disabled={Number.isFinite(maxBranches) && branches.length >= maxBranches}
+              title={
+                Number.isFinite(maxBranches) && branches.length >= maxBranches
+                  ? `Branch limit reached (${maxBranches} max in ${licenseEdition}). Upgrade to Pro (up to 5) or Pro Smart (Unlimited).`
+                  : 'Add Branch'
+              }
+              className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-md shadow-red-600/20 transition flex items-center gap-1.5"
             >
-              <Plus className="w-4 h-4" /> Add Branch
+              <Plus className="w-4 h-4" />
+              {Number.isFinite(maxBranches) && branches.length >= maxBranches
+                ? `Limit Reached (${maxBranches} Max)`
+                : 'Add Branch'}
             </button>
           </div>
 
