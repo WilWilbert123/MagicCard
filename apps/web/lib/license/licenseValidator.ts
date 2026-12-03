@@ -7,8 +7,79 @@
  * - serialFL: last digit + first digit of serial number string
  * - Product Key 1: Main Validation Key = Encrypt(program_id, serial_number) via .NET Random algorithm
  * - Product Key 2: Duration Key (15, 30, 45, 60 days, Lifetime)
- * - Product Key 3: System Type Key (Standalone, Standalone Branch / Consolidator, Server, IMS)
+ * - Product Key 3: Edition Key (Classic, Pro, Pro Smart) or legacy System Type Key
+ *   (Standalone, Standalone Branch / Consolidator, Server, IMS)
  */
+
+export type EditionTier = 'classic' | 'pro' | 'proSmart';
+
+// Must match the edition constants in frmBismacCard.vb (Bismac Card Key Generator)
+export const EDITION_CODES: Record<EditionTier, string> = {
+  classic: '2184736519',
+  pro: '2739158462',
+  proSmart: '3051847293',
+};
+
+export const EDITION_NAMES: Record<EditionTier, string> = {
+  classic: 'Classic Edition',
+  pro: 'Pro Edition',
+  proSmart: 'Pro Smart Edition',
+};
+
+export type EditionFeature =
+  | 'conditionalLayers'
+  | 'userTemplates'
+  | 'autoNumbers'
+  | 'dateTime'
+  | 'customDropdowns'
+  | 'smartCardEncoding'
+  | 'fingerprintCapture'
+  | 'signatureCapture'
+  | 'multipleDatabases'
+  | 'databaseBackups'
+  | 'reports'
+  | 'userManagement';
+
+const PRO_FEATURES: EditionFeature[] = [
+  'conditionalLayers',
+  'userTemplates',
+  'autoNumbers',
+  'dateTime',
+  'customDropdowns',
+  'fingerprintCapture',
+  'signatureCapture',
+  'multipleDatabases',
+  'databaseBackups',
+  'reports',
+  'userManagement',
+];
+
+export const EDITION_FEATURES: Record<EditionTier, { maxRecords: number; features: EditionFeature[] }> = {
+  classic: { maxRecords: 200, features: [] },
+  pro: { maxRecords: Infinity, features: PRO_FEATURES },
+  proSmart: { maxRecords: Infinity, features: [...PRO_FEATURES, 'smartCardEncoding'] },
+};
+
+/**
+ * Maps a stored edition name to a tier. Legacy system-type editions
+ * (Standalone, Server, IMS, ...) keep full access as Pro Smart.
+ */
+export function getEditionTier(edition: string | null | undefined): EditionTier | null {
+  if (!edition || edition === 'Unlicensed') return null;
+  if (edition === EDITION_NAMES.classic) return 'classic';
+  if (edition === EDITION_NAMES.pro) return 'pro';
+  return 'proSmart';
+}
+
+export function hasFeature(edition: string | null | undefined, feature: EditionFeature): boolean {
+  const tier = getEditionTier(edition);
+  return tier ? EDITION_FEATURES[tier].features.includes(feature) : false;
+}
+
+export function getMaxRecords(edition: string | null | undefined): number {
+  const tier = getEditionTier(edition);
+  return tier ? EDITION_FEATURES[tier].maxRecords : 0;
+}
 
 export const PROGRAM_ID = '2267918294';
 export const PROGRAM_ID_ALT = '2267918298';
@@ -206,6 +277,12 @@ export function validateProductKeys(
   } else if (cleanKey3 === `${serialFL}1838551364`) {
     consolidator = true;
     edition = 'IMS Full Suite Edition';
+  } else if (cleanKey3 === `${serialFL}${EDITION_CODES.classic}`) {
+    edition = EDITION_NAMES.classic;
+  } else if (cleanKey3 === `${serialFL}${EDITION_CODES.pro}`) {
+    edition = EDITION_NAMES.pro;
+  } else if (cleanKey3 === `${serialFL}${EDITION_CODES.proSmart}`) {
+    edition = EDITION_NAMES.proSmart;
   } else {
     return {
       valid: false,

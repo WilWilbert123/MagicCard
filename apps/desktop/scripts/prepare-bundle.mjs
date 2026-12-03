@@ -72,11 +72,16 @@ async function main() {
     path.join(webDest, 'apps', 'web', 'public')
   );
 
-  // Only copy .env.local in Hybrid mode; Pure Standalone Offline has ZERO Supabase credentials
-  if (!isPureOffline) {
-    const rootEnv = path.join(rootDir, '.env.local');
-    if (fs.existsSync(rootEnv)) {
-      fs.copyFileSync(rootEnv, path.join(webDest, '.env.local'));
+  // Fully offline bundle: never ship .env.local or Supabase credentials inside installerOffline
+  const possibleEnvPaths = [
+    path.join(webDest, '.env.local'),
+    path.join(webDest, '.env'),
+    path.join(webDest, 'apps', 'web', '.env.local'),
+    path.join(webDest, 'apps', 'web', '.env'),
+  ];
+  for (const envPath of possibleEnvPaths) {
+    if (fs.existsSync(envPath)) {
+      fs.rmSync(envPath, { force: true });
     }
   }
 
@@ -181,6 +186,11 @@ timeout /t 2 >nul
 `;
 
   fs.writeFileSync(path.join(bundleDir, 'Install_MagicCard.bat'), installBat, 'utf8');
+
+  const clearKeyBat = path.join(installerRootDir, 'Clear_Product_Key.bat');
+  if (fs.existsSync(clearKeyBat)) {
+    fs.copyFileSync(clearKeyBat, path.join(bundleDir, 'Clear_Product_Key.bat'));
+  }
 
   console.log('\n====================================================');
   console.log(`  BUILD SUCCESSFUL! (${totalRows} Supabase records pre-loaded)`);
