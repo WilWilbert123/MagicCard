@@ -36,6 +36,9 @@ import PhotoPreviewCrop from '@/components/employee/PhotoPreviewCrop';
 import SignatureUpload from '@/components/employee/SignatureUpload';
 import AdminPrintModal from '@/components/employee/AdminPrintModal';
 import { checkLocalHardwareAgent, LocalHardwareAgentStatus } from '@/lib/services/cardPrintService';
+import { EDITION_NAMES, hasFeature } from '@/lib/license/licenseValidator';
+import { STORAGE_KEY_DEVICE_ID } from '@/lib/license/deviceFingerprint';
+import Card2DViewer from '@/components/card/Card2DViewer';
 
 const ThreeCardViewer = dynamic(() => import('@/components/three/ThreeCardViewer'), {
   ssr: false,
@@ -274,7 +277,32 @@ export default function HrEmployeesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 3D Card Preview Modal state
+  const [licenseEdition, setLicenseEdition] = useState<string>(EDITION_NAMES.proSmart);
+  const [qrVerificationBaseUrl, setQrVerificationBaseUrl] = useState<string>('OFFLINE_CARD');
+  const canUse3D = hasFeature(licenseEdition, 'preview3d');
   const [cardTemplates, setCardTemplates] = useState<any[]>([]);
+
+  useEffect(() => {
+    const savedDeviceId =
+      typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '' : '';
+    const qs = savedDeviceId ? `?deviceId=${encodeURIComponent(savedDeviceId)}&t=${Date.now()}` : `?t=${Date.now()}`;
+    fetch(`/api/license${qs}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.data?.edition && json.data.edition !== 'Unlicensed') {
+          setLicenseEdition(json.data.edition);
+        }
+      })
+      .catch(() => { });
+    fetch('/api/settings', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.data?.verificationBaseUrl) {
+          setQrVerificationBaseUrl(json.data.verificationBaseUrl);
+        }
+      })
+      .catch(() => { });
+  }, []);
   const [show3dPreviewModal, setShow3dPreviewModal] = useState(false);
   const [previewEmployee, setPreviewEmployee] = useState<Employee | null>(null);
   const [previewMode, setPreviewMode] = useState<'3D' | '2D'>('3D');
@@ -308,7 +336,7 @@ export default function HrEmployeesPage() {
   const handleOpenPreview3dModal = async (emp: Employee) => {
     // Reset modal states to new employee immediately
     setPreviewEmployee(emp);
-    setPreviewMode('3D');
+    setPreviewMode(canUse3D ? '3D' : '2D');
     setPreviewCardSide('front');
 
     // Synchronously resolve template from pre-loaded cardTemplates cache if available
@@ -992,34 +1020,16 @@ export default function HrEmployeesPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {/* Real-time Hardware Telemetry Pill for Standalone PC Setup */}
-          {adminHardwareStatus?.isOnline ? (
-            <div
-              title={`Physical card printer connected via local agent: ${adminHardwareStatus.printerModel} (${adminHardwareStatus.printerStatus})`}
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 shadow-2xs"
+          {hasFeature(licenseEdition, 'massPrint') && (
+            <Link
+              href="/hr/employees/mass-print"
+              className="px-3.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 text-xs font-semibold shadow-2xs transition flex items-center gap-1.5"
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <span className="truncate max-w-[140px]">{adminHardwareStatus.printerModel}</span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">({adminHardwareStatus.ribbonLevelPct}%)</span>
-            </div>
-          ) : (
-            <div
-              title="No hardware card printer detected. Please connect your ID card printer via USB and run KioskAgent."
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-            >
-              <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
-              <span>Printer: Disconnected</span>
-            </div>
+              <Printer className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+              <span>Mass Print ID</span>
+              <span className="px-1.5 py-0.2 rounded text-[9px] bg-red-600 text-white font-bold">Group</span>
+            </Link>
           )}
-
-          <Link
-            href="/hr/employees/mass-print"
-            className="px-3.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 text-xs font-semibold shadow-2xs transition flex items-center gap-1.5"
-          >
-            <Printer className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
-            <span>Mass Print ID</span>
-            <span className="px-1.5 py-0.2 rounded text-[9px] bg-red-600 text-white font-bold">Group</span>
-          </Link>
           <button
             onClick={() => { setShowImportModal(true); setParseError(''); setParsedPreview([]); }}
             className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shadow-sm transition flex items-center gap-1.5"
@@ -1363,7 +1373,7 @@ export default function HrEmployeesPage() {
                         )}
                         <button
                           onClick={() => handleOpenPreview3dModal(emp)}
-                          title="View 3D ID Card Badge (Same as KIOSK)"
+                          title={canUse3D ? 'View 3D ID Card Badge' : 'View 2D ID Card Preview'}
                           className="p-1.5 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition"
                         >
                           <Eye className="w-4 h-4" />
@@ -2275,12 +2285,12 @@ export default function HrEmployeesPage() {
         </div>
       )}
 
-      {/* 3D ID Card Preview Modal (Rendered via Portal at document.body for true 100% full screen coverage) */}
+      {/* 2D / 3D ID Card Preview Modal (Rendered via Portal at document.body for true 100% full screen coverage) */}
       {mounted && show3dPreviewModal && previewEmployee && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-4xl bg-[#0f172a] border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh] text-white">
+        <div className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-5xl bg-black border border-black rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[94vh] text-white">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-[#0b1120]">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-900 bg-black">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-red-600/20 border border-red-500/30 flex items-center justify-center text-red-500">
                   <CreditCard className="w-5 h-5" />
@@ -2293,34 +2303,104 @@ export default function HrEmployeesPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-1">
-                    Live 3D ID Card Geometry (Same layout as KIOSK) • {previewEmployee.departmentName} • {previewEmployee.branchName || 'Global Headquarters'}
+                    {previewEmployee.departmentName} • {previewEmployee.branchName || 'Global Headquarters'}
                   </p>
                 </div>
               </div>
 
-              <button
-                onClick={() => setShow3dPreviewModal(false)}
-                className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+              <div className="flex items-center gap-3">
+                {/* 2D / 3D View Switcher */}
+                <div className="inline-flex items-center p-1 rounded-xl bg-zinc-950 border border-zinc-900">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('2D')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                      !canUse3D || previewMode === '2D'
+                        ? 'bg-red-600 text-white shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    2D
+                  </button>
+                  {canUse3D ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode('3D')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                        previewMode === '3D'
+                          ? 'bg-red-600 text-white shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      3D
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      title="3D Preview requires Pro or Pro Smart Edition"
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 flex items-center gap-1 cursor-not-allowed opacity-70"
+                    >
+                      <LockKeyhole className="w-3 h-3 text-amber-500" />
+                      3D
+                    </button>
+                  )}
+                </div>
 
-            {/* Stage Body */}
-            <div className="p-6 bg-gradient-to-b from-[#0a0f1d] via-[#070b14] to-[#04070e] flex flex-col items-center justify-center relative overflow-hidden flex-1 min-h-[440px]">
-              <div className="w-full">
-                <ThreeCardViewer
-                  key={`${previewEmployee.id}-${previewTemplate?.id || 'tpl'}`}
-                  template={previewTemplate}
-                  employeeNumber={previewEmployee.employeeNumber}
-                  employeeData={previewEmployee}
-                  autoRotate={true}
-                />
+                <button
+                  onClick={() => setShow3dPreviewModal(false)}
+                  className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
             </div>
 
+            {/* Stage Body */}
+            <div className="p-4 bg-black flex flex-col items-center justify-center relative overflow-y-auto flex-1 min-h-[580px]">
+              {canUse3D && previewMode === '3D' ? (
+                <div className="w-full flex-1 flex">
+                  <ThreeCardViewer
+                    key={`${previewEmployee.id}-${previewTemplate?.id || 'tpl'}`}
+                    template={previewTemplate}
+                    employeeNumber={previewEmployee.employeeNumber}
+                    employeeData={previewEmployee}
+                    autoRotate={true}
+                    className="h-[68vh] min-h-[560px] !border-black"
+                  />
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-5xl px-2 py-4 items-center justify-items-center">
+                  <div className="flex flex-col items-center gap-3 w-full">
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Front Side</span>
+                    <Card2DViewer
+                      key={`${previewEmployee.id}-front-${previewTemplate?.id || 'tpl'}`}
+                      template={previewTemplate}
+                      side="front"
+                      employeeNumber={previewEmployee.employeeNumber}
+                      employeeData={previewEmployee}
+                      baseUrl={qrVerificationBaseUrl}
+                      className="w-full"
+                    />
+                  </div>
+                  <div className="flex flex-col items-center gap-3 w-full">
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Back Side</span>
+                    <Card2DViewer
+                      key={`${previewEmployee.id}-back-${previewTemplate?.id || 'tpl'}`}
+                      template={previewTemplate}
+                      side="back"
+                      employeeNumber={previewEmployee.employeeNumber}
+                      employeeData={previewEmployee}
+                      baseUrl={qrVerificationBaseUrl}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Footer Summary */}
-            <div className="px-6 py-4 border-t border-slate-800 bg-[#0b1120] flex items-center justify-between text-xs">
+            <div className="px-6 py-4 border-t border-zinc-900 bg-black flex items-center justify-between text-xs">
               <div className="flex items-center gap-4 text-slate-400">
                 <div>Job Title: <strong className="text-white">{previewEmployee.positionTitle || 'Staff'}</strong></div>
                 <div>Card Status: <strong className="text-emerald-400">{previewEmployee.cardStatus === 'PRINTED' || (previewEmployee.cardStatus as string) === 'ISSUED' ? 'ISSUED' : 'PENDING'}</strong></div>
@@ -2348,13 +2428,6 @@ export default function HrEmployeesPage() {
                     Print / Reprint Badge
                   </button>
                 )}
-                <Link
-                  href="/kiosk"
-                  target="_blank"
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700 flex items-center gap-1.5 transition"
-                >
-                  Open in KIOSK
-                </Link>
                 <button
                   onClick={() => setShow3dPreviewModal(false)}
                   className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold shadow-md transition"
@@ -2391,7 +2464,7 @@ export default function HrEmployeesPage() {
             className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-md shadow-red-600/30 flex items-center gap-1.5 transition"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Mass Print ({selectedEmpIds.size}) Badges</span>
+            <span>Mass Print ID ({selectedEmpIds.size})</span>
           </Link>
 
           <button
@@ -2409,7 +2482,7 @@ export default function HrEmployeesPage() {
         isOpen={showAdminPrintModal}
         employee={printingEmployee}
         template={printModalTemplate}
-        verificationBaseUrl={typeof window !== 'undefined' ? window.location.origin : ''}
+        verificationBaseUrl={qrVerificationBaseUrl}
         onClose={() => {
           setShowAdminPrintModal(false);
           setPrintingEmployee(null);

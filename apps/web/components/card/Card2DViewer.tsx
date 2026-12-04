@@ -11,6 +11,7 @@ interface Card2DViewerProps {
   employeeNumber?: string;
   baseUrl?: string;
   className?: string;
+  compact?: boolean;
 }
 
 export default function Card2DViewer({
@@ -20,6 +21,7 @@ export default function Card2DViewer({
   employeeNumber,
   baseUrl,
   className = '',
+  compact = false,
 }: Card2DViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [settings, setSettings] = useState<any>(null);
@@ -71,10 +73,14 @@ export default function Card2DViewer({
     <div className={`relative flex items-center justify-center p-2 ${className}`}>
       <canvas
         ref={canvasRef}
-        className={`rounded-[24px] shadow-[0_30px_70px_-15px_rgba(0,0,0,0.8)] border border-slate-700/80 block object-contain transition-all duration-300 ${
-          isVertical
-            ? 'h-[520px] sm:h-[580px] max-h-[62vh] w-auto'
-            : 'w-[580px] sm:w-[660px] max-w-[90vw] h-auto'
+        className={`rounded-[20px] shadow-[0_24px_60px_-15px_rgba(0,0,0,0.8)] border border-slate-700/80 block object-contain transition-all duration-300 ${
+          compact
+            ? isVertical
+              ? 'h-[360px] sm:h-[400px] max-h-[54vh] w-auto max-w-full'
+              : 'w-full max-w-[380px] h-auto'
+            : isVertical
+              ? 'h-[500px] sm:h-[540px] max-h-[62vh] w-auto max-w-full'
+              : 'w-full max-w-[560px] h-auto'
         }`}
       />
     </div>

@@ -26,6 +26,8 @@ export interface EmployeeResolutionContext {
 }
 export declare function encodeVerificationToken(employeeNumber: string): string;
 export declare function decodeVerificationToken(token: string): string;
+export declare function formatOfflineIdCardQr(employee: EmployeeResolutionContext): string;
+export declare function formatOfflineVCardQr(employee: EmployeeResolutionContext): string;
 /**
  * Builds the canonical lookup dictionary from an employee record.
  */

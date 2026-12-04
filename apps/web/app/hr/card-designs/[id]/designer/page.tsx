@@ -54,6 +54,9 @@ import { enterpriseStore, DEFAULT_AVATAR_PLACEHOLDER, createFallbackEmployee } f
 import { toast } from '@/components/ui/Toast';
 import { useTheme } from '@/components/ThemeProvider';
 import { LAYOUT_PRESETS, LayoutPreset } from '@/lib/data/layoutPresets';
+import { EDITION_NAMES, hasFeature, getMaxLayoutPresets } from '@/lib/license/licenseValidator';
+import { STORAGE_KEY_DEVICE_ID } from '@/lib/license/deviceFingerprint';
+import Card2DViewer from '@/components/card/Card2DViewer';
 
 // Lazy-load Three.js viewer so heavy WebGL is only loaded when 3D preview is active
 const ThreeCardViewer = dynamic<any>(() => import('@/components/three/ThreeCardViewer'), {
@@ -305,6 +308,36 @@ function PresetCardMiniPreview({
                       />
                     </svg>
                   )}
+                  {el.shapeType === 'CHEVRON_V' && (
+                    <svg className="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                      <path
+                        d="M 0 0 L 100 0 L 100 62 L 50 100 L 0 62 Z"
+                        fill={el.fill || '#1e3a8a'}
+                        stroke={el.stroke || 'none'}
+                        strokeWidth={el.strokeWidth || 0}
+                      />
+                    </svg>
+                  )}
+                  {el.shapeType === 'ARC_CURVE' && (
+                    <svg className="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                      <path
+                        d="M 0 0 L 100 0 L 100 68 Q 50 118 0 68 Z"
+                        fill={el.fill || '#0f766e'}
+                        stroke={el.stroke || 'none'}
+                        strokeWidth={el.strokeWidth || 0}
+                      />
+                    </svg>
+                  )}
+                  {el.shapeType === 'CORNER_RIBBON' && (
+                    <svg className="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                      <path
+                        d="M 100 0 L 100 100 L 0 100 Z"
+                        fill={el.fill || '#991b1b'}
+                        stroke={el.stroke || 'none'}
+                        strokeWidth={el.strokeWidth || 0}
+                      />
+                    </svg>
+                  )}
                   {el.shapeType === 'SMOKE' && (
                     <div
                       style={{
@@ -354,6 +387,23 @@ export default function CardDesignerPage() {
   const [showSafeMargin, setShowSafeMargin] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(0.85);
   const [show3DModal, setShow3DModal] = useState(false);
+  const [licenseEdition, setLicenseEdition] = useState<string>(EDITION_NAMES.proSmart);
+  const canUse3D = hasFeature(licenseEdition, 'preview3d');
+  const maxLayoutPresets = getMaxLayoutPresets(licenseEdition);
+
+  useEffect(() => {
+    const savedDeviceId =
+      typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '' : '';
+    const qs = savedDeviceId ? `?deviceId=${encodeURIComponent(savedDeviceId)}&t=${Date.now()}` : `?t=${Date.now()}`;
+    fetch(`/api/license${qs}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.data?.edition && json.data.edition !== 'Unlicensed') {
+          setLicenseEdition(json.data.edition);
+        }
+      })
+      .catch(() => { });
+  }, []);
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [showLayoutModal, setShowLayoutModal] = useState(false);
   const [modalPreviewOrientation, setModalPreviewOrientation] = useState<'horizontal' | 'vertical'>('vertical');
@@ -1347,13 +1397,14 @@ export default function CardDesignerPage() {
 
           <div className={`h-4 w-[1px] mx-1 ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`} />
 
-          {/* 3D Visualizer Trigger */}
+          {/* 2D / 3D Visualizer Trigger (Classic = 2D Preview only; Pro & Pro Smart = 3D Preview) */}
           <button
             onClick={() => setShow3DModal(true)}
+            title={canUse3D ? 'Open 3D Card Preview' : 'Open 2D Front & Back Card Preview'}
             className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition ${btnBorder}`}
           >
             <Eye className="w-3.5 h-3.5 text-red-400" />
-            3D Preview
+            {canUse3D ? '3D Preview' : '2D Preview'}
           </button>
 
 
@@ -1463,6 +1514,7 @@ export default function CardDesignerPage() {
 
         {/* Center Canvas Stage */}
         <main
+          onMouseDown={() => setSelectedElementId(null)}
           onMouseMove={handleCanvasMouseMove}
           onMouseUp={handleCanvasMouseUp}
           onMouseLeave={handleCanvasMouseUp}
@@ -1529,7 +1581,7 @@ export default function CardDesignerPage() {
                       opacity: el.opacity ?? 1,
                       cursor: el.isLocked ? 'default' : 'move',
                     }}
-                    className={`group ${isSelected ? 'ring-2 ring-red-500 shadow-lg z-30' : 'hover:ring-1 hover:ring-red-400/50'}`}
+                    className={`group ${isSelected ? 'ring-2 ring-red-500' : 'hover:ring-1 hover:ring-red-400/50'}`}
                   >
                     {/* Element Type Render */}
                     {el.type === 'TEXT' && (
@@ -1650,6 +1702,36 @@ export default function CardDesignerPage() {
                             />
                           </svg>
                         )}
+                        {el.shapeType === 'CHEVRON_V' && (
+                          <svg className="w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <path
+                              d="M 0 0 L 100 0 L 100 62 L 50 100 L 0 62 Z"
+                              fill={el.fill || '#1e3a8a'}
+                              stroke={el.stroke || 'none'}
+                              strokeWidth={el.strokeWidth || 0}
+                            />
+                          </svg>
+                        )}
+                        {el.shapeType === 'ARC_CURVE' && (
+                          <svg className="w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <path
+                              d="M 0 0 L 100 0 L 100 68 Q 50 118 0 68 Z"
+                              fill={el.fill || '#0f766e'}
+                              stroke={el.stroke || 'none'}
+                              strokeWidth={el.strokeWidth || 0}
+                            />
+                          </svg>
+                        )}
+                        {el.shapeType === 'CORNER_RIBBON' && (
+                          <svg className="w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <path
+                              d="M 100 0 L 100 100 L 0 100 Z"
+                              fill={el.fill || '#991b1b'}
+                              stroke={el.stroke || 'none'}
+                              strokeWidth={el.strokeWidth || 0}
+                            />
+                          </svg>
+                        )}
                         {el.shapeType === 'SMOKE' && (
                           <div
                             style={{
@@ -1713,6 +1795,7 @@ export default function CardDesignerPage() {
                     top: '-42px',
                     height: '34px',
                   }}
+                  onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
                   className="z-50 flex items-center gap-1 bg-slate-900/95 backdrop-blur-md border border-slate-700/90 rounded-lg px-2 py-1 text-white shadow-xl text-[11px] pointer-events-auto"
                 >
@@ -2413,6 +2496,9 @@ export default function CardDesignerPage() {
                       <option value="DIAGONAL">Diagonal Stripe</option>
                       <option value="WAVE_HORIZONTAL">Horizontal Wave</option>
                       <option value="WAVE_VERTICAL">Vertical Wave</option>
+                      <option value="CHEVRON_V">Chevron V-Shield</option>
+                      <option value="ARC_CURVE">Sweeping Arc Curve</option>
+                      <option value="CORNER_RIBBON">Corner Ribbon</option>
                       <option value="SMOKE">Smoke Gradient</option>
                       <option value="LINE">Line</option>
                       <option value="SIGNATURE_LINE">Signature Line</option>
@@ -2771,9 +2857,14 @@ export default function CardDesignerPage() {
             {/* Modal Header & Controls */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 border-b border-slate-800 pb-4">
               <div>
-                <h2 className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                <h2 className="text-base font-bold flex flex-wrap items-center gap-2 text-slate-900 dark:text-white">
                   <LayoutGrid className="w-5 h-5 text-indigo-500" />
                   Select ID Card Layout Preset ({LAYOUT_PRESETS.length} Designs)
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    {Number.isFinite(maxLayoutPresets)
+                      ? `${Math.min(maxLayoutPresets, LAYOUT_PRESETS.length)} / ${LAYOUT_PRESETS.length} Unlocked (${licenseEdition})`
+                      : `All ${LAYOUT_PRESETS.length} Unlocked`}
+                  </span>
                 </h2>
                 <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
                   Preview card template layouts in <strong>Horizontal (Landscape)</strong> or <strong>Vertical (Portrait)</strong> modes.
@@ -2828,71 +2919,136 @@ export default function CardDesignerPage() {
 
             {/* Grid of Preset Cards with Live 2D Previews */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 overflow-y-auto p-1">
-              {LAYOUT_PRESETS.map((preset: LayoutPreset) => (
-                <div
-                  key={preset.id}
-                  onClick={() => applyLayoutPreset(preset)}
-                  className={`group border rounded-2xl p-4 cursor-pointer transition hover:scale-[1.02] flex flex-col justify-between shadow-sm hover:shadow-xl ${isDark ? 'bg-slate-900/90 border-slate-800 hover:border-indigo-500' : 'bg-slate-50 border-slate-200 hover:border-indigo-500'
-                    }`}
-                >
-                  <div className="space-y-3">
-                    {/* Live Scaled 2D Card Preview */}
-                    <div className="w-full py-3 bg-slate-950/40 rounded-xl border border-slate-800/80 flex items-center justify-center relative shadow-inner overflow-hidden">
-                      <PresetCardMiniPreview
-                        preset={preset}
-                        orientation={modalPreviewOrientation}
-                        side={modalPreviewSide}
-                        settings={systemSettings}
-                      />
+              {LAYOUT_PRESETS.map((preset: LayoutPreset, idx: number) => {
+                const isPresetLocked = Number.isFinite(maxLayoutPresets) && idx >= maxLayoutPresets;
+                const requiredLabel = maxLayoutPresets === 0 ? 'Pro / Pro Smart' : 'Pro Smart';
+
+                return (
+                  <div
+                    key={preset.id}
+                    onClick={() => {
+                      if (isPresetLocked) {
+                        toast.error(`This layout preset requires ${requiredLabel} Edition.`);
+                        return;
+                      }
+                      applyLayoutPreset(preset);
+                    }}
+                    className={`group border rounded-2xl p-4 transition flex flex-col justify-between shadow-sm ${isPresetLocked
+                        ? isDark
+                          ? 'bg-slate-900/50 border-slate-800/80 opacity-75 cursor-not-allowed'
+                          : 'bg-slate-100/80 border-slate-200 opacity-75 cursor-not-allowed'
+                        : `cursor-pointer hover:scale-[1.02] hover:shadow-xl ${isDark ? 'bg-slate-900/90 border-slate-800 hover:border-indigo-500' : 'bg-slate-50 border-slate-200 hover:border-indigo-500'}`
+                      }`}
+                  >
+                    <div className="space-y-3">
+                      {/* Live Scaled 2D Card Preview */}
+                      <div className="w-full py-3 bg-slate-950/40 rounded-xl border border-slate-800/80 flex items-center justify-center relative shadow-inner overflow-hidden">
+                        <div className={isPresetLocked ? 'blur-[1.5px] opacity-60 pointer-events-none' : ''}>
+                          <PresetCardMiniPreview
+                            preset={preset}
+                            orientation={modalPreviewOrientation}
+                            side={modalPreviewSide}
+                            settings={systemSettings}
+                          />
+                        </div>
+                        {isPresetLocked && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-slate-950/45 backdrop-blur-[1px]">
+                            <span className="px-3 py-1.5 rounded-full bg-slate-900/95 border border-amber-500/50 text-amber-300 text-[11px] font-bold flex items-center gap-1.5 shadow-lg">
+                              <Lock className="w-3.5 h-3.5 text-amber-400" />
+                              Locked • {requiredLabel}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                          {preset.name}
+                        </h3>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${preset.badgeBg} ${preset.badgeText}`}>
+                          {modalPreviewOrientation === 'vertical' ? 'Portrait ↕' : 'Landscape ↔'}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
+                        {preset.description}
+                      </p>
                     </div>
 
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                        {preset.name}
-                      </h3>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${preset.badgeBg} ${preset.badgeText}`}>
-                        {modalPreviewOrientation === 'vertical' ? 'Portrait ↕' : 'Landscape ↔'}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
-                      {preset.description}
-                    </p>
+                    {isPresetLocked ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="mt-4 w-full py-2 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-bold text-xs cursor-not-allowed flex items-center justify-center gap-1.5"
+                      >
+                        <Lock className="w-3.5 h-3.5 text-amber-400" />
+                        Locked ({requiredLabel})
+                      </button>
+                    ) : (
+                      <button className="mt-4 w-full py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs group-hover:bg-indigo-500 transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-1.5">
+                        Apply {modalPreviewOrientation === 'vertical' ? 'Vertical' : 'Horizontal'} Layout
+                      </button>
+                    )}
                   </div>
-
-                  <button className="mt-4 w-full py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs group-hover:bg-indigo-500 transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-1.5">
-                    Apply {modalPreviewOrientation === 'vertical' ? 'Vertical' : 'Horizontal'} Layout
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
       )}
 
-      {/* 3D Realistic Preview Modal */}
+      {/* 2D / 3D Realistic Preview Modal */}
       {show3DModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-6">
           <div className="w-full max-w-5xl h-[85vh] max-h-[780px] rounded-2xl bg-[#0e1320] border border-slate-800 p-6 shadow-2xl flex flex-col justify-between">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Eye className="w-5 h-5 text-red-500" />
-                3D Preview
+                {canUse3D ? '3D Preview' : '2D Preview (Front & Back)'}
               </h2>
               <button onClick={() => setShow3DModal(false)} className="text-slate-400 hover:text-white transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="flex-1 w-full min-h-0 py-2">
-              <ThreeCardViewer
-                template={template}
-                employeeNumber={previewEmployee?.employeeNumber || 'EMP-000125'}
-                employeeData={activeBindingMap}
-                autoRotate={true}
-                className="w-full h-full"
-              />
-            </div>
+            {canUse3D ? (
+              <div className="flex-1 w-full min-h-0 py-2">
+                <ThreeCardViewer
+                  template={template}
+                  employeeNumber={previewEmployee?.employeeNumber || 'EMP-000125'}
+                  employeeData={activeBindingMap}
+                  autoRotate={true}
+                  className="w-full h-full"
+                />
+              </div>
+            ) : (
+              <div className="flex-1 w-full min-h-0 py-4 overflow-y-auto flex items-center justify-center">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl">
+                  <div className="flex flex-col items-center gap-2.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Front Side</span>
+                    <Card2DViewer
+                      template={template}
+                      side="front"
+                      employeeNumber={previewEmployee?.employeeNumber || 'EMP-000125'}
+                      employeeData={activeBindingMap}
+                      baseUrl={systemSettings?.verificationBaseUrl}
+                      compact
+                    />
+                  </div>
+                  <div className="flex flex-col items-center gap-2.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Back Side</span>
+                    <Card2DViewer
+                      template={template}
+                      side="back"
+                      employeeNumber={previewEmployee?.employeeNumber || 'EMP-000125'}
+                      employeeData={activeBindingMap}
+                      baseUrl={systemSettings?.verificationBaseUrl}
+                      compact
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="pt-3 border-t border-slate-800 flex justify-end shrink-0">
               <button

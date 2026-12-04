@@ -221,9 +221,23 @@ function HrLoginForm() {
                 <span>Product License Activation</span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-950 text-red-400 border border-red-800">
-                {licenseInfo?.isExpired ? 'LICENSE EXPIRED' : 'UNREGISTERED'}
+                {licenseInfo?.status === 'Clock Tampered'
+                  ? 'CLOCK TAMPERED'
+                  : licenseInfo?.isExpired
+                    ? 'LICENSE EXPIRED'
+                    : 'UNREGISTERED'}
               </span>
             </div>
+
+            {licenseInfo?.status === 'Clock Tampered' && (
+              <div className="p-3.5 rounded-xl bg-amber-950/60 border border-amber-700/70 text-xs text-amber-200 flex items-start gap-2.5 animate-in fade-in duration-150">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1 leading-relaxed">
+                  <div className="font-bold text-amber-300">System Date &amp; Time Rollback Detected</div>
+                  <div>{licenseInfo.message}</div>
+                </div>
+              </div>
+            )}
 
             {regError && (
               <div className="p-3 rounded-xl bg-red-950/50 border border-red-800/70 text-xs text-red-200 flex items-start gap-2.5 animate-in fade-in duration-150">

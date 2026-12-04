@@ -38,7 +38,16 @@ export type EditionFeature =
   | 'multipleDatabases'
   | 'databaseBackups'
   | 'reports'
-  | 'userManagement';
+  | 'userManagement'
+  | 'massPrint'
+  | 'printHistory'
+  | 'multiBranch'
+  | 'departments'
+  | 'positions'
+  | 'preview3d'
+  | 'kiosks'
+  | 'auditLogs'
+  | 'clearTables';
 
 const PRO_FEATURES: EditionFeature[] = [
   'conditionalLayers',
@@ -52,12 +61,56 @@ const PRO_FEATURES: EditionFeature[] = [
   'databaseBackups',
   'reports',
   'userManagement',
+  'massPrint',
+  'printHistory',
+  'multiBranch',
+  'departments',
+  'positions',
+  'preview3d',
 ];
 
-export const EDITION_FEATURES: Record<EditionTier, { maxRecords: number; features: EditionFeature[] }> = {
-  classic: { maxRecords: 200, features: [] },
-  pro: { maxRecords: Infinity, features: PRO_FEATURES },
-  proSmart: { maxRecords: Infinity, features: [...PRO_FEATURES, 'smartCardEncoding'] },
+const PRO_SMART_ONLY_FEATURES: EditionFeature[] = [
+  'smartCardEncoding',
+  'kiosks',
+  'auditLogs',
+  'clearTables',
+];
+
+export const EDITION_FEATURES: Record<
+  EditionTier,
+  {
+    maxRecords: number;
+    maxTemplates: number;
+    maxAccounts: number;
+    maxBranches: number;
+    maxLayoutPresets: number;
+    features: EditionFeature[];
+  }
+> = {
+  classic: {
+    maxRecords: 200,
+    maxTemplates: 1,
+    maxAccounts: 1,
+    maxBranches: 1,
+    maxLayoutPresets: 0,
+    features: [],
+  },
+  pro: {
+    maxRecords: Infinity,
+    maxTemplates: 5,
+    maxAccounts: 4,
+    maxBranches: 5,
+    maxLayoutPresets: 9,
+    features: PRO_FEATURES,
+  },
+  proSmart: {
+    maxRecords: Infinity,
+    maxTemplates: Infinity,
+    maxAccounts: Infinity,
+    maxBranches: Infinity,
+    maxLayoutPresets: Infinity,
+    features: [...PRO_FEATURES, ...PRO_SMART_ONLY_FEATURES],
+  },
 };
 
 /**
@@ -79,6 +132,68 @@ export function hasFeature(edition: string | null | undefined, feature: EditionF
 export function getMaxRecords(edition: string | null | undefined): number {
   const tier = getEditionTier(edition);
   return tier ? EDITION_FEATURES[tier].maxRecords : 0;
+}
+
+export function getMaxTemplates(edition: string | null | undefined): number {
+  const tier = getEditionTier(edition);
+  return tier ? EDITION_FEATURES[tier].maxTemplates : 0;
+}
+
+export function getMaxAccounts(edition: string | null | undefined): number {
+  const tier = getEditionTier(edition);
+  return tier ? EDITION_FEATURES[tier].maxAccounts : 0;
+}
+
+export function getMaxBranches(edition: string | null | undefined): number {
+  const tier = getEditionTier(edition);
+  return tier ? EDITION_FEATURES[tier].maxBranches : 0;
+}
+
+export function getMaxLayoutPresets(edition: string | null | undefined): number {
+  const tier = getEditionTier(edition);
+  return tier ? EDITION_FEATURES[tier].maxLayoutPresets : 0;
+}
+
+export function getRequiredEditionForRoute(
+  pathname: string
+): { feature: EditionFeature; requiredTier: EditionTier; label: string } | null {
+  if (pathname.startsWith('/hr/employees/mass-print')) {
+    return { feature: 'massPrint', requiredTier: 'pro', label: 'Mass Print ID' };
+  }
+  if (pathname.startsWith('/hr/print-history')) {
+    return { feature: 'printHistory', requiredTier: 'pro', label: 'Print History & Reports' };
+  }
+  if (pathname.startsWith('/hr/kiosks') || pathname === '/kiosk' || pathname.startsWith('/kiosk/')) {
+    return { feature: 'kiosks', requiredTier: 'proSmart', label: 'KIOSKs Fleet & Self-Service' };
+  }
+  if (pathname.startsWith('/hr/audit-logs')) {
+    return { feature: 'auditLogs', requiredTier: 'proSmart', label: 'Audit Logs' };
+  }
+  return null;
+}
+
+export function canAccessRoute(edition: string | null | undefined, pathname: string): boolean {
+  const req = getRequiredEditionForRoute(pathname);
+  if (!req) return true;
+  return hasFeature(edition, req.feature);
+}
+
+export function canAccessSettingsTab(edition: string | null | undefined, tab: string): boolean {
+  switch (tab) {
+    case 'POLICIES':
+    case 'GENERAL':
+    case 'BRANCHES':
+    case 'DEPARTMENTS':
+    case 'POSITIONS':
+    case 'ACCOUNT':
+      // Core organization & account tabs are accessible in Classic/Pro/Pro Smart,
+      // with numeric caps enforced per tier (e.g., Classic: 1 branch, 1 account; Pro: 5 branches, 4 accounts).
+      return true;
+    case 'DATABASE':
+      return hasFeature(edition, 'clearTables');
+    default:
+      return true;
+  }
 }
 
 export const PROGRAM_ID = '2267918294';
@@ -194,9 +309,9 @@ export function extractSerialFL(productId: string): string {
 
 export function validateProductKeys(
   productId: string,
-  productKey1_Main: string,    // txtProductkey1 in RG Generator (Main Validation Key)
-  productKey2_Duration: string,// txtProductkey2 in RG Generator (Duration Key)
-  productKey3_SystemType: string,// txtProductkey3 in RG Generator (System Type)
+  productKey1_Main: string,    // txtProductkey1 in Key Generator (Main Validation Key)
+  productKey2_Duration: string,// txtProductkey2 in Key Generator (Duration Key)
+  productKey3_SystemType: string,// txtProductkey3 in Key Generator (System Type)
   existingInstalledAt?: string
 ): { valid: boolean; license?: LicenseRecord; message?: string } {
   const cleanProductId = String(productId || '').trim();
@@ -230,7 +345,7 @@ export function validateProductKeys(
   if (!isMainKeyValid) {
     return {
       valid: false,
-      message: `Product Key 1 is incorrect for Hardware Serial ${cleanProductId}. Please check the key in RG Generator.`,
+      message: `Product Key 1 is incorrect for Hardware Serial ${cleanProductId}. Please check the key in Key Generator.`,
     };
   }
 

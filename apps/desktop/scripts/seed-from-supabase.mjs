@@ -205,18 +205,17 @@ export async function seedSqliteFromSupabase(targetDataDir) {
   const firstBranch = db.prepare('SELECT id, company_id FROM branches LIMIT 1').get();
   const superRole = db.prepare("SELECT id FROM roles WHERE name = 'Super Admin' LIMIT 1").get();
 
+  const DEFAULT_PRIMARY_ADMIN_HASH =
+    'scrypt:603a4f0d2a3a967833b0e7d5de719bc9:a29bcf39eb4f0d27b9d9b6a1000428505ee3691fab0a328580db575859ddea1e973b4e41fd6e039ea145e9b6619c52f1b4fd4471666711bd287173cee5847f70';
+
   const seedAdmins = [
     {
       fallbackId: '00000000-0000-4000-8000-000000000998',
       email: (env.OFFLINE_PRIMARY_ADMIN_EMAIL || 'bismaccard@bismac.com').toLowerCase(),
-      password: env.OFFLINE_PRIMARY_ADMIN_PASSWORD || 'admin@123456789',
+      passwordHash: env.OFFLINE_PRIMARY_ADMIN_PASSWORD
+        ? hashOfflinePassword(env.OFFLINE_PRIMARY_ADMIN_PASSWORD)
+        : DEFAULT_PRIMARY_ADMIN_HASH,
       fullName: 'Bismac Super Admin',
-    },
-    {
-      fallbackId: '00000000-0000-4000-8000-000000000999',
-      email: (env.OFFLINE_DEFAULT_ADMIN_EMAIL || 'admin@magiccard.local').toLowerCase(),
-      password: env.OFFLINE_DEFAULT_ADMIN_PASSWORD || 'Admin@123456',
-      fullName: 'Offline Super Admin',
     },
   ];
 
@@ -224,7 +223,7 @@ export async function seedSqliteFromSupabase(targetDataDir) {
     const existingProfile = db.prepare('SELECT id, full_name FROM profiles WHERE LOWER(email) = ? LIMIT 1').get(acct.email);
     const userId = String(existingProfile?.id || acct.fallbackId);
     const fullName = String(existingProfile?.full_name || acct.fullName);
-    const passHash = hashOfflinePassword(acct.password);
+    const passHash = acct.passwordHash;
 
     db.prepare(
       `INSERT OR IGNORE INTO local_auth_users (id, email, full_name, password_hash, role_name, branch_id, company_id, user_metadata, created_at, updated_at)

@@ -2,10 +2,14 @@ import { NextResponse } from 'next/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { enterpriseStore } from '@/lib/data/enterpriseStore';
+import { requireEditionFeature } from '@/lib/license/serverEdition';
 
 export async function GET(request: Request) {
   const auth = await requireAuth();
   if (!auth.authenticated) return auth.response;
+
+  const editionCheck = await requireEditionFeature('auditLogs');
+  if (!editionCheck.allowed) return editionCheck.response;
 
   try {
     const { searchParams } = new URL(request.url);

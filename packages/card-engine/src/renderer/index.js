@@ -1,19 +1,35 @@
 import { resolveDataBinding } from '../resolver';
 import { generateQRCodeDataUrl, generateBarcodeSvg } from '../barcode';
+const canvasRenderTokens = new WeakMap();
 /**
  * Pure 2D Canvas Renderer for Card Templates.
  * Can be used in browser HTMLCanvasElement or Three.js CanvasTexture.
+ * Uses an isolated offscreen buffer + per-canvas render token so concurrent
+ * async renders (e.g. React StrictMode or rapid template updates) can NEVER
+ * corrupt each other's 2D context transform stack (ctx.scale / ctx.restore).
  */
 export async function renderCardToCanvas(canvas, template, side, employee, options = {}) {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
+    const targetCtx = canvas.getContext('2d');
+    if (!targetCtx) {
         throw new Error('Failed to acquire 2D canvas context');
     }
+    const renderToken = (canvasRenderTokens.get(canvas) || 0) + 1;
+    canvasRenderTokens.set(canvas, renderToken);
     const scale = options.scale || 1;
     const baseWidth = template.card.width;
     const baseHeight = template.card.height;
-    canvas.width = Math.round(baseWidth * scale);
-    canvas.height = Math.round(baseHeight * scale);
+    const targetWidth = Math.round(baseWidth * scale);
+    const targetHeight = Math.round(baseHeight * scale);
+    // Render onto an isolated offscreen canvas so aborted/overlapping calls never
+    // pop or reset another call's ctx.scale(scale, scale) state.
+    const buffer = typeof document !== 'undefined' ? document.createElement('canvas') : canvas;
+    buffer.width = targetWidth;
+    buffer.height = targetHeight;
+    const ctx = buffer.getContext('2d');
+    if (!ctx) {
+        throw new Error('Failed to acquire offscreen 2D canvas context');
+    }
+    const isStale = () => Boolean(options.signal?.aborted) || canvasRenderTokens.get(canvas) !== renderToken;
     ctx.save();
     ctx.scale(scale, scale);
     const surface = side === 'front' ? template.front : template.back;
@@ -30,7 +46,7 @@ export async function renderCardToCanvas(canvas, template, side, employee, optio
     let hasRenderedQR = false;
     let hasRenderedBarcode = false;
     for (const el of surface.elements) {
-        if (options.signal?.aborted) {
+        if (isStale()) {
             ctx.restore();
             return canvas;
         }
@@ -94,6 +110,15 @@ export async function renderCardToCanvas(canvas, template, side, employee, optio
         ctx.strokeRect(margin, margin, baseWidth - margin * 2, baseHeight - margin * 2);
     }
     ctx.restore();
+    if (isStale()) {
+        return canvas;
+    }
+    if (buffer !== canvas) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        targetCtx.clearRect(0, 0, targetWidth, targetHeight);
+        targetCtx.drawImage(buffer, 0, 0);
+    }
     return canvas;
 }
 function drawShape(ctx, el) {
@@ -156,6 +181,36 @@ function drawShape(ctx, el) {
         ctx.lineTo(el.x + el.width * 0.8, el.y + el.height);
         ctx.lineTo(el.x, el.y + el.height);
         ctx.closePath();
+        ctx.fill();
+    }
+    else if (shapeType === 'CHEVRON_V') {
+        ctx.beginPath();
+        ctx.moveTo(el.x, el.y);
+        ctx.lineTo(el.x + el.width, el.y);
+        ctx.lineTo(el.x + el.width, el.y + el.height * 0.62);
+        ctx.lineTo(el.x + el.width * 0.5, el.y + el.height);
+        ctx.lineTo(el.x, el.y + el.height * 0.62);
+        ctx.closePath();
+        ctx.fillStyle = el.fill || '#1e3a8a';
+        ctx.fill();
+    }
+    else if (shapeType === 'ARC_CURVE') {
+        ctx.beginPath();
+        ctx.moveTo(el.x, el.y);
+        ctx.lineTo(el.x + el.width, el.y);
+        ctx.lineTo(el.x + el.width, el.y + el.height * 0.68);
+        ctx.quadraticCurveTo(el.x + el.width * 0.5, el.y + el.height * 1.18, el.x, el.y + el.height * 0.68);
+        ctx.closePath();
+        ctx.fillStyle = el.fill || '#0284c7';
+        ctx.fill();
+    }
+    else if (shapeType === 'CORNER_RIBBON') {
+        ctx.beginPath();
+        ctx.moveTo(el.x + el.width, el.y);
+        ctx.lineTo(el.x + el.width, el.y + el.height);
+        ctx.lineTo(el.x, el.y + el.height);
+        ctx.closePath();
+        ctx.fillStyle = el.fill || '#1e3a8a';
         ctx.fill();
     }
     else if (shapeType === 'WAVE_HORIZONTAL' || shapeType === 'HORIZONTAL_WAVE') {

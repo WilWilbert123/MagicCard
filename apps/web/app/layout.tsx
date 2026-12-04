@@ -24,8 +24,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="min-h-screen antialiased selection:bg-red-600 selection:text-white">
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <body className="min-h-screen antialiased bg-[#0b0f17] text-white selection:bg-red-600 selection:text-white">
         <ThemeProvider>
           <ToastContainer />
           {children}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { isOfflineMode } from '@/lib/offline/config';
 import { hashOfflinePassword, verifyOfflinePassword } from '@/lib/offline/sqliteDb';
+import { requireEditionFeature } from '@/lib/license/serverEdition';
 
 const SUPER_ADMIN_PASSCODE_KEY = 'super_admin_clear_passcode_hash';
 const DEFAULT_SUPER_ADMIN_PASSCODE = process.env.SUPER_ADMIN_CLEAR_PASSCODE || 'adminadmin2026';
@@ -132,6 +133,9 @@ const CLEARABLE_TABLES_MAP: Record<string, { label: string; dependencies?: strin
 };
 
 export async function GET(req: NextRequest) {
+  const editionCheck = await requireEditionFeature('clearTables');
+  if (!editionCheck.allowed) return editionCheck.response;
+
   try {
     const supabase = createAdminSupabaseClient();
     
@@ -176,6 +180,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const editionCheck = await requireEditionFeature('clearTables');
+  if (!editionCheck.allowed) return editionCheck.response;
+
   try {
     const body = await req.json().catch(() => ({}));
     const { tableName, confirmationText, passcode } = body;
@@ -279,6 +286,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const editionCheck = await requireEditionFeature('clearTables');
+  if (!editionCheck.allowed) return editionCheck.response;
+
   try {
     const body = await req.json().catch(() => ({}));
     const { currentPasscode, newPasscode } = body;

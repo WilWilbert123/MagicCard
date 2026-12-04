@@ -32,7 +32,12 @@ import { Employee, Branch, Department, DEFAULT_CR80_TEMPLATE } from '@/lib/data/
 import { toast } from '@/components/ui/Toast';
 import { renderCardToCanvas } from '@workspace/card-engine';
 import Card2DViewer from '@/components/card/Card2DViewer';
-import { checkLocalHardwareAgent, dispatchHardwarePrintJob } from '@/lib/services/cardPrintService';
+import {
+  checkLocalHardwareAgent,
+  dispatchHardwarePrintJob,
+  fetchAvailableCardPrinters,
+  SelectablePrinter,
+} from '@/lib/services/cardPrintService';
 
 function MassPrintContent() {
   const router = useRouter();
@@ -61,6 +66,8 @@ function MassPrintContent() {
   const [printSide, setPrintSide] = useState<'both' | 'front' | 'back'>('both');
   const [printLayout, setPrintLayout] = useState<'single' | 'sheet'>('single');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('AUTO');
+  const [availablePrinters, setAvailablePrinters] = useState<SelectablePrinter[]>([]);
+  const [selectedPrinterName, setSelectedPrinterName] = useState<string>('');
 
   // Preview / Inspection Modal
   const [inspectEmployee, setInspectEmployee] = useState<Employee | null>(null);
@@ -122,6 +129,14 @@ function MassPrintContent() {
 
   useEffect(() => {
     loadData();
+    fetchAvailableCardPrinters()
+      .then((list) => {
+        setAvailablePrinters(list);
+        if (list.length > 0) {
+          setSelectedPrinterName((prev) => prev || list[0].name);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Helper: Find template for employee
@@ -253,11 +268,24 @@ function MassPrintContent() {
 
     try {
       const agentStatus = await checkLocalHardwareAgent();
+      let activePrinterName = selectedPrinterName;
+      if (!activePrinterName) {
+        const detected = availablePrinters.length > 0 ? availablePrinters : await fetchAvailableCardPrinters();
+        if (detected.length > 0) {
+          setAvailablePrinters(detected);
+          activePrinterName = detected[0].name;
+          setSelectedPrinterName(activePrinterName);
+        } else if (agentStatus.printerModel && agentStatus.printerModel !== 'Disconnected') {
+          activePrinterName = agentStatus.printerModel;
+        }
+      }
 
-      if (agentStatus.isOnline) {
-        toast.info(`Direct hardware printer online (${agentStatus.printerModel}). Printing ${selectedEmployees.length} cards...`);
+      if (agentStatus.isOnline && activePrinterName) {
+        const duplexMode: 'Duplex' | 'SingleSided' = printSide === 'front' ? 'SingleSided' : 'Duplex';
+        toast.info(`Direct hardware printer online (${activePrinterName}). Printing ${selectedEmployees.length} ID(s)...`);
         let successCount = 0;
         let failCount = 0;
+        let lastError = '';
 
         for (let i = 0; i < selectedEmployees.length; i++) {
           const emp = selectedEmployees[i];
@@ -266,7 +294,7 @@ function MassPrintContent() {
           setDispatchProgress({
             current: i,
             total: selectedEmployees.length,
-            currentName: `Printing [${i + 1}/${selectedEmployees.length}]: ${emp.fullName} on ${agentStatus.printerModel}...`,
+            currentName: `Printing [${i + 1}/${selectedEmployees.length}]: ${emp.fullName} on ${activePrinterName}...`,
             completed: false,
           });
 
@@ -274,6 +302,8 @@ function MassPrintContent() {
             employee: emp,
             template: tpl,
             verificationBaseUrl: settings?.verificationBaseUrl || window.location.origin,
+            targetPrinter: activePrinterName,
+            duplexMode,
           });
 
           if (printRes.success) {
@@ -283,23 +313,28 @@ function MassPrintContent() {
             );
           } else {
             failCount++;
+            lastError = printRes.error || 'Printer rejected job';
           }
         }
 
         setDispatchProgress({
           current: selectedEmployees.length,
           total: selectedEmployees.length,
-          currentName: `Finished printing ${successCount} card(s)${failCount > 0 ? ` (${failCount} failed)` : ''}!`,
+          currentName: `Finished printing ${successCount} ID(s)${failCount > 0 ? ` (${failCount} failed${lastError ? `: ${lastError}` : ''})` : ''}!`,
           completed: true,
         });
 
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 },
-        });
-
-        toast.success(`Successfully printed ${successCount} badge(s) directly to ${agentStatus.printerModel}!`);
+        if (successCount > 0) {
+          confetti({
+            particleCount: 100,
+            spread: 70,
+            origin: { y: 0.6 },
+          });
+          toast.success(`Successfully spooled ${successCount} ID(s) to ${activePrinterName}!`);
+        }
+        if (failCount > 0) {
+          toast.error(`${failCount} ID(s) failed to print: ${lastError || 'Check printer connection.'}`);
+        }
         return;
       }
 
@@ -540,7 +575,7 @@ function MassPrintContent() {
             <span>Employees</span>
           </Link>
           <span>/</span>
-          <span className="text-slate-800 dark:text-slate-200 font-semibold">Mass Print ID (Group Badge Printing)</span>
+          <span className="text-slate-800 dark:text-slate-200 font-semibold">Mass Print ID</span>
         </div>
 
         {/* Hero Title & Actions */}
@@ -548,14 +583,14 @@ function MassPrintContent() {
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Mass Print ID Badges
+                Mass Print ID
               </h1>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 dark:bg-red-950/80 dark:text-red-400 border border-red-300 dark:border-red-800">
-                Group Badge System
+                Group ID System
               </span>
             </div>
             <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
-              Select 20+ employees or group by department and branch to print badges in bulk, export printable sheets, or send to print queues.
+              Select 20+ employees or group by department and branch to print IDs in bulk, export printable sheets, or send directly to your ID card printer.
             </p>
           </div>
 
@@ -574,7 +609,7 @@ function MassPrintContent() {
               className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-700"
             >
               <Printer className="w-4 h-4 text-emerald-400" />
-              <span>Print Badge Sheet ({selectedIds.size})</span>
+              <span>Print ID Sheet ({selectedIds.size})</span>
             </button>
 
             <button
@@ -582,7 +617,7 @@ function MassPrintContent() {
               disabled={selectedIds.size === 0 || isDispatching}
               className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold shadow-md shadow-red-600/30 transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span>Send to Print Queue ({selectedIds.size})</span>
+              <span>Mass Print ID ({selectedIds.size})</span>
             </button>
           </div>
         </div>
@@ -719,6 +754,23 @@ function MassPrintContent() {
                 </button>
               </div>
 
+
+              <select
+                value={selectedPrinterName}
+                onChange={(e) => setSelectedPrinterName(e.target.value)}
+                title="Target ID Card Printer"
+                className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-red-500 font-medium max-w-[230px]"
+              >
+                {availablePrinters.length === 0 ? (
+                  <option value="">Detecting Printer...</option>
+                ) : (
+                  availablePrinters.map((p) => (
+                    <option key={p.id} value={p.name}>
+                      Printer: {p.name}
+                    </option>
+                  ))
+                )}
+              </select>
 
               <select
                 value={selectedTemplateId}
@@ -976,7 +1028,7 @@ function MassPrintContent() {
                 {selectedIds.size} Employee{selectedIds.size === 1 ? '' : 's'} Selected
               </div>
               <div className="text-[10px] text-slate-400">
-                Ready for mass ID card badge printing
+                Ready for Mass Print ID
               </div>
             </div>
           </div>
@@ -989,7 +1041,7 @@ function MassPrintContent() {
               disabled={isPreparingPrintSheet}
               className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold border border-slate-600 transition"
             >
-              Print Badge Sheet
+              Print ID Sheet
             </button>
 
             <button
@@ -1006,7 +1058,7 @@ function MassPrintContent() {
               className="px-4 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-md shadow-red-600/30 transition flex items-center gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print Selected Badges</span>
+              <span>Mass Print ID</span>
             </button>
 
             <button

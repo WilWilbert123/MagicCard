@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { recordAuditLog } from '@/lib/audit/logger';
+import { getActiveServerEdition } from '@/lib/license/serverEdition';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -45,6 +46,23 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminSupabaseClient();
+
+    // Enforce license edition branch cap (Classic: 1, Pro: 5, Pro Smart: Unlimited)
+    const editionInfo = await getActiveServerEdition();
+    if (Number.isFinite(editionInfo.maxBranches)) {
+      const { count } = await admin.from('branches').select('*', { count: 'exact', head: true });
+      if ((count ?? 0) >= editionInfo.maxBranches) {
+        return NextResponse.json(
+          {
+            error: `Branch limit reached (${editionInfo.maxBranches} branch${editionInfo.maxBranches === 1 ? '' : 'es'} max in ${editionInfo.edition}). Upgrade to Pro or Pro Smart Edition for more branches.`,
+            code: 'EDITION_LIMIT_REACHED',
+            currentEdition: editionInfo.edition,
+            maxBranches: editionInfo.maxBranches,
+          },
+          { status: 403 }
+        );
+      }
+    }
     let companyId = body.companyId;
     if (!companyId) {
       const { data: company } = await admin

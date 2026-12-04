@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { recordAuditLog } from '@/lib/audit/logger';
+import { getActiveServerEdition } from '@/lib/license/serverEdition';
 
 // In-memory cache for reference tables to eliminate duplicate database round-trips
 let cachedBranches: { data: any[]; timestamp: number } | null = null;
@@ -200,6 +201,23 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminSupabaseClient();
+
+    // Enforce license edition employee record cap (Classic Edition = max 200 records)
+    const editionInfo = await getActiveServerEdition();
+    if (Number.isFinite(editionInfo.maxRecords)) {
+      const { count } = await admin.from('employees').select('*', { count: 'exact', head: true });
+      if ((count ?? 0) >= editionInfo.maxRecords) {
+        return NextResponse.json(
+          {
+            error: `Employee limit reached (${editionInfo.maxRecords} records max in ${editionInfo.edition}). Upgrade to Pro or Pro Smart Edition for unlimited employee records.`,
+            code: 'EDITION_LIMIT_REACHED',
+            currentEdition: editionInfo.edition,
+            maxRecords: editionInfo.maxRecords,
+          },
+          { status: 403 }
+        );
+      }
+    }
 
     // Get default company_id if not provided
     let companyId = body.companyId;
