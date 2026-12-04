@@ -1,27 +1,19 @@
-====================================================================
-  MAGICCARD ID SYSTEM - OFFLINE WINDOWS INSTALLER FOLDER
-====================================================================
+============================================================
+  BISMAC CARD - OFFLINE DESKTOP INSTALLER
+============================================================
 
-When you build the desktop installer, the standalone Windows setup
-file (MagicCard-Setup-1.0.0.exe) is automatically placed right here
-in this folder:
+HOW TO INSTALL:
+  1. Double-click "Bismac-Installer.bat"
+  2. Wait a few seconds for installation to finish.
+  3. Bismac Card will launch automatically and create Desktop
+     & Start Menu shortcuts.
 
-  installerOffline\MagicCard-Setup-1.0.0.exe
+INCLUDED UTILITIES:
+  - Bismac-Installer.bat   : 1-Click Installer for Bismac Card
+  - Bismac_DB_Viewer.bat   : SQLite Database Manager (Super Admin login)
+  - Clear_Product_Key.bat  : Reset / clear the license key on this PC
+  - MagicCard-Offline-App/ : Application bundle folder (keep next to Bismac-Installer.bat)
 
-HOW TO BUILD THE INSTALLER:
-  Option 1: Double-click "BUILD_INSTALLER.bat" in this folder.
-  Option 2: Run from project root terminal:
-              npm install --workspace=apps/desktop
-              npm run build:desktop
-
-WHAT THE INSTALLER INCLUDES:
-  - Native Electron Desktop App (no browser bar)
-  - Local SQLite Database (C:\ProgramData\MagicCard\magiccard.db)
-  - Automatic Realtime Supabase Sync when online
-  - Bundled KioskAgent.exe (USB Card Printing & Windows vol C: License ID)
-  - Bundled Portable Node.js Runtime (client PC needs nothing pre-installed)
-
-DEFAULT FRESH OFFLINE LOGIN:
-  Email:    admin@magiccard.local
-  Password: Admin@123456
-====================================================================
+HOW TO UNINSTALL:
+  Uninstall "Bismac Card" from Windows Settings -> Apps -> Installed Apps
+  (or Control Panel -> Programs and Features).

@@ -435,19 +435,17 @@ function seedDefaultOfflineData(db: SqliteDatabase) {
     ).run(roleId, now);
   }
 
-  // Seed default offline Super Admin accounts if missing
+  // Seed single default offline Super Admin account if missing (pre-hashed scrypt — no plaintext password in code)
+  const DEFAULT_PRIMARY_ADMIN_HASH =
+    'scrypt:603a4f0d2a3a967833b0e7d5de719bc9:a29bcf39eb4f0d27b9d9b6a1000428505ee3691fab0a328580db575859ddea1e973b4e41fd6e039ea145e9b6619c52f1b4fd4471666711bd287173cee5847f70';
   const seedAccounts = [
     {
       id: '00000000-0000-4000-8000-000000000998',
       email: (process.env.OFFLINE_PRIMARY_ADMIN_EMAIL || 'bismaccard@bismac.com').toLowerCase(),
-      password: process.env.OFFLINE_PRIMARY_ADMIN_PASSWORD || 'admin@123456789',
+      passwordHash: process.env.OFFLINE_PRIMARY_ADMIN_PASSWORD
+        ? hashOfflinePassword(process.env.OFFLINE_PRIMARY_ADMIN_PASSWORD)
+        : DEFAULT_PRIMARY_ADMIN_HASH,
       fullName: 'Bismac Super Admin',
-    },
-    {
-      id: '00000000-0000-4000-8000-000000000999',
-      email: (process.env.OFFLINE_DEFAULT_ADMIN_EMAIL || 'admin@magiccard.local').toLowerCase(),
-      password: process.env.OFFLINE_DEFAULT_ADMIN_PASSWORD || 'Admin@123456',
-      fullName: 'Offline Super Admin',
     },
   ];
 
@@ -456,7 +454,7 @@ function seedDefaultOfflineData(db: SqliteDatabase) {
     if (!exists) {
       const existingProfile = db.prepare('SELECT id FROM profiles WHERE LOWER(email) = ? LIMIT 1').get(acct.email);
       const userId = String(existingProfile?.id || acct.id);
-      const passHash = hashOfflinePassword(acct.password);
+      const passHash = acct.passwordHash;
 
       db.prepare(
         `INSERT OR IGNORE INTO local_auth_users (id, email, full_name, password_hash, role_name, branch_id, company_id, user_metadata, created_at, updated_at)

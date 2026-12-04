@@ -72,12 +72,81 @@ export function decodeVerificationToken(token: string): string {
   return clean;
 }
 
+export function formatOfflineIdCardQr(employee: EmployeeResolutionContext): string {
+  const empAny = employee as any;
+  const fullName =
+    employee.fullName ||
+    [employee.firstName, employee.middleName, employee.lastName, employee.suffix].filter(Boolean).join(' ') ||
+    'N/A';
+  const empNum = employee.employeeNumber || 'N/A';
+  const role = employee.position || empAny.positionTitle || 'Employee';
+  const dept = employee.department || empAny.departmentName || 'N/A';
+  const branch = employee.branch || empAny.branchName || 'Main Office';
+  const rawStatus = String(empAny.employmentStatus || empAny.status || 'ACTIVE').toUpperCase();
+  const status = rawStatus === 'ACTIVE' ? 'VERIFIED ACTIVE' : rawStatus;
+
+  const rows: Array<[string, string]> = [
+    ['ID', empNum],
+    ['Name', fullName],
+    ['Role', role],
+    ['Dept', dept],
+    ['Branch', branch],
+  ];
+  if (employee.contactNumber) rows.push(['Phone', employee.contactNumber]);
+  if (employee.email) rows.push(['Email', employee.email]);
+  rows.push(['Status', status]);
+
+  const maxValLen = 22;
+  const lines = rows.map(([k, v]) => {
+    const cleanVal = String(v || 'N/A').replace(/\s+/g, ' ').trim();
+    const clipped = cleanVal.length > maxValLen ? cleanVal.slice(0, maxValLen - 1) + '…' : cleanVal;
+    return `${k.padEnd(6, ' ')} : ${clipped}`;
+  });
+
+  const innerWidth = Math.max(26, ...lines.map((l) => l.length));
+  const top = `┌${'─'.repeat(innerWidth + 2)}┐`;
+  const title = 'OFFICIAL ID CARD';
+  const padTotal = Math.max(0, innerWidth - title.length);
+  const padLeft = Math.floor(padTotal / 2);
+  const padRight = padTotal - padLeft;
+  const header = `│ ${' '.repeat(padLeft)}${title}${' '.repeat(padRight)} │`;
+  const sep = `├${'─'.repeat(innerWidth + 2)}┤`;
+  const body = lines.map((l) => `│ ${l.padEnd(innerWidth, ' ')} │`).join('\n');
+  const bottom = `└${'─'.repeat(innerWidth + 2)}┘`;
+
+  return `${top}\n${header}\n${sep}\n${body}\n${bottom}`;
+}
+
+export function formatOfflineVCardQr(employee: EmployeeResolutionContext): string {
+  const empAny = employee as any;
+  const fullName =
+    employee.fullName ||
+    [employee.firstName, employee.middleName, employee.lastName, employee.suffix].filter(Boolean).join(' ') ||
+    'Employee';
+  const role = employee.position || empAny.positionTitle || 'Employee';
+  const dept = employee.department || empAny.departmentName || '';
+  const branch = employee.branch || empAny.branchName || '';
+  const lines = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    `FN:${fullName}`,
+    `N:${employee.lastName || ''};${employee.firstName || ''};;;`,
+    `TITLE:${role}`,
+    `ORG:${[branch, dept].filter(Boolean).join(' - ') || 'Company'}`,
+    employee.email ? `EMAIL:${employee.email}` : '',
+    employee.contactNumber ? `TEL:${employee.contactNumber}` : '',
+    `NOTE:Employee ID: ${employee.employeeNumber || 'N/A'} | Status: VERIFIED ACTIVE`,
+    'END:VCARD',
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+
 /**
  * Builds the canonical lookup dictionary from an employee record.
  */
 export function buildResolutionDictionary(
   employee: EmployeeResolutionContext,
-  baseUrl = 'https://magic-card-trust-id.vercel.app'
+  baseUrl = 'OFFLINE_CARD'
 ): Record<string, string> {
   const constructedFullName = employee.fullName || 
     [employee.firstName, employee.middleName, employee.lastName, employee.suffix]
@@ -86,20 +155,27 @@ export function buildResolutionDictionary(
 
   const empAny = employee as any;
   const resolvedCallName = employee.callName || empAny.call_name || empAny.callName || employee.nickname || empAny.nickname || employee.firstName || '';
-  const rawBase = (baseUrl && baseUrl !== 'https://verify.acmecorp.com')
-    ? baseUrl
-    : 'https://magic-card-trust-id.vercel.app';
-  const cleanBase = rawBase.trim().replace(/\/+$/, '');
-  
-  const token = encodeVerificationToken(employee.employeeNumber || '');
+  const trimmedBase = (baseUrl || '').trim();
   let verificationUrl = '';
 
-  if (cleanBase.endsWith('/verify')) {
-    verificationUrl = `${cleanBase}/${encodeURIComponent(token)}`;
-  } else if (cleanBase.includes('/verify/')) {
-    verificationUrl = cleanBase.replace(/\/verify\/.*$/, `/verify/${encodeURIComponent(token)}`);
+  if (!trimmedBase || trimmedBase === 'OFFLINE_CARD') {
+    verificationUrl = formatOfflineIdCardQr(employee);
+  } else if (trimmedBase === 'OFFLINE_VCARD') {
+    verificationUrl = formatOfflineVCardQr(employee);
   } else {
-    verificationUrl = `${cleanBase}/verify/${encodeURIComponent(token)}`;
+    const rawBase = trimmedBase !== 'https://verify.acmecorp.com'
+      ? trimmedBase
+      : 'https://magic-card-trust-id.vercel.app';
+    const cleanBase = rawBase.replace(/\/+$/, '');
+    const token = encodeVerificationToken(employee.employeeNumber || '');
+
+    if (cleanBase.endsWith('/verify')) {
+      verificationUrl = `${cleanBase}/${encodeURIComponent(token)}`;
+    } else if (cleanBase.includes('/verify/')) {
+      verificationUrl = cleanBase.replace(/\/verify\/.*$/, `/verify/${encodeURIComponent(token)}`);
+    } else {
+      verificationUrl = `${cleanBase}/verify/${encodeURIComponent(token)}`;
+    }
   }
 
   return {
@@ -143,8 +219,8 @@ export function resolveDataBinding(
   }
 
   const effectiveBaseUrl = (baseUrl && baseUrl !== 'https://verify.acmecorp.com')
-    ? baseUrl
-    : 'https://magic-card-trust-id.vercel.app';
+    ? baseUrl.trim()
+    : 'OFFLINE_CARD';
 
   const dict = buildResolutionDictionary(employee, effectiveBaseUrl);
   let result = templateString;

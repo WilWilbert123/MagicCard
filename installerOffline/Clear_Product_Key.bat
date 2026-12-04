@@ -39,7 +39,7 @@ echo.
 echo [1/3] Closing Bismac Card...
 taskkill /F /IM MagicCardDesktop.exe >nul 2>&1
 taskkill /F /IM KioskAgent.exe >nul 2>&1
-powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
 ping -n 3 127.0.0.1 >nul
 
 echo [2/3] Backing up database...

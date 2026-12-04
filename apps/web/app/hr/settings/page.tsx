@@ -226,6 +226,7 @@ export default function HrSettingsPage() {
   const [kioskInactivityTimeoutSeconds, setKioskInactivityTimeoutSeconds] = useState(45);
   const [defaultBleedMm, setDefaultBleedMm] = useState(1.5);
   const [defaultSafeMarginMm, setDefaultSafeMarginMm] = useState(3.0);
+  const [qrCodeMode, setQrCodeMode] = useState<'OFFLINE_CARD' | 'OFFLINE_VCARD' | 'WEB_URL'>('OFFLINE_CARD');
   const [verificationBaseUrl, setVerificationBaseUrl] = useState('');
   const [defaultPreviewPhotoUrl, setDefaultPreviewPhotoUrl] = useState('');
   const [defaultCompanyLogoUrl, setDefaultCompanyLogoUrl] = useState('');
@@ -351,7 +352,8 @@ export default function HrSettingsPage() {
           setKioskInactivityTimeoutSeconds(json.data.kioskInactivityTimeoutSeconds ?? 45);
           setDefaultBleedMm(json.data.defaultBleedMm ?? 1.5);
           setDefaultSafeMarginMm(json.data.defaultSafeMarginMm ?? 3.0);
-          setVerificationBaseUrl(json.data.verificationBaseUrl ?? '');
+          setQrCodeMode(json.data.qrCodeMode ?? 'OFFLINE_CARD');
+          setVerificationBaseUrl(json.data.customVerificationUrl ?? (json.data.verificationBaseUrl && !json.data.verificationBaseUrl.startsWith('OFFLINE_') ? json.data.verificationBaseUrl : ''));
           setDefaultPreviewPhotoUrl(json.data.defaultPreviewPhotoUrl ?? '');
           setDefaultCompanyLogoUrl(json.data.defaultCompanyLogoUrl ?? '');
           setDefaultPreviewName(json.data.defaultPreviewName ?? 'Michael Brown');
@@ -470,7 +472,9 @@ export default function HrSettingsPage() {
           kioskInactivityTimeoutSeconds,
           defaultBleedMm,
           defaultSafeMarginMm,
-          verificationBaseUrl,
+          qrCodeMode,
+          customVerificationUrl: verificationBaseUrl,
+          verificationBaseUrl: qrCodeMode === 'WEB_URL' ? verificationBaseUrl : qrCodeMode,
           defaultPreviewPhotoUrl,
           defaultCompanyLogoUrl,
           defaultPreviewName,
@@ -1334,7 +1338,7 @@ export default function HrSettingsPage() {
           <div className="rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 p-6 space-y-4 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Printer className="w-4 h-4 text-red-500" />
-              Physical Print Margins & CR80 Defaults (Magicard 600NEO)
+              Physical Print Margins & CR80 Defaults
             </h2>
 
             <div className="grid grid-cols-2 gap-4 text-xs">
@@ -1363,28 +1367,86 @@ export default function HrSettingsPage() {
             </div>
           </div>
 
-          {/* Digital ID Verification & QR Domain Configuration */}
+          {/* Digital ID QR Code Configuration */}
           <div className="rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 p-6 space-y-4 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-red-500" />
-              Digital ID Verification & QR Code Domain (Saved to Supabase)
-            </h2>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Verification Base Web URL / Domain
-              </label>
-              <input
-                type="url"
-                required
-                value={verificationBaseUrl}
-                onChange={(e) => setVerificationBaseUrl(e.target.value)}
-                placeholder="https://magic-card-trust-id.vercel.app"
-                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white font-mono"
-              />
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 block">
-                This domain is encoded into printed QR codes. When scanned by a phone, it redirects to your identity verification portal (e.g. <code className="text-red-500 font-mono">{verificationBaseUrl || 'https://yourdomain.com'}/verify/EMP-303943</code>).
-              </span>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-red-500" />
+                Digital ID QR Code Format
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Choose what appears on a phone when an employee&apos;s printed ID card QR code is scanned.
+              </p>
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setQrCodeMode('OFFLINE_CARD')}
+                className={`text-left p-3.5 rounded-xl border transition space-y-1 ${
+                  qrCodeMode !== 'WEB_URL'
+                    ? 'border-red-500 bg-red-50/70 dark:bg-red-950/30 ring-1 ring-red-500/30'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/60 dark:bg-slate-900/50'
+                }`}
+              >
+                <div className="text-xs font-bold text-slate-900 dark:text-white">2D Digital ID Card</div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                  Displays a clean formatted ID card with Name, ID, Role, Department, Branch &amp; contact details directly when scanned.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setQrCodeMode('WEB_URL')}
+                className={`text-left p-3.5 rounded-xl border transition space-y-1 ${
+                  qrCodeMode === 'WEB_URL'
+                    ? 'border-red-500 bg-red-50/70 dark:bg-red-950/30 ring-1 ring-red-500/30'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/60 dark:bg-slate-900/50'
+                }`}
+              >
+                <div className="text-xs font-bold text-slate-900 dark:text-white">Custom Verification URL</div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                  Redirects scanners to a custom verification portal URL or local server address.
+                </p>
+              </button>
+            </div>
+
+            {qrCodeMode !== 'WEB_URL' && (
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  2D ID Card Scan Preview
+                </div>
+                <pre className="text-[11px] leading-relaxed font-mono text-slate-100 overflow-x-auto m-0">{`┌──────────────────────────────┐
+│       OFFICIAL ID CARD       │
+├──────────────────────────────┤
+│ ID     : ${(defaultPreviewEmployeeNumber || 'EMP-000111').slice(0, 19).padEnd(19, ' ')} │
+│ Name   : ${(defaultPreviewName || 'Wilbert Gamis').slice(0, 19).padEnd(19, ' ')} │
+│ Role   : ${(defaultPreviewPosition || 'Software Engineer').slice(0, 19).padEnd(19, ' ')} │
+│ Dept   : ${(defaultPreviewDepartment || 'MISD').slice(0, 19).padEnd(19, ' ')} │
+│ Branch : Main Office         │
+│ Status : VERIFIED ACTIVE     │
+└──────────────────────────────┘`}</pre>
+              </div>
+            )}
+
+            {qrCodeMode === 'WEB_URL' && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Verification Base Web URL / LAN Address
+                </label>
+                <input
+                  type="url"
+                  required
+                  value={verificationBaseUrl}
+                  onChange={(e) => setVerificationBaseUrl(e.target.value)}
+                  placeholder="http://192.168.1.50:3456"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white font-mono"
+                />
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 block">
+                  Encoded into printed QR codes (e.g. <code className="text-red-500 font-mono">{(verificationBaseUrl || 'http://192.168.1.50:3456').replace(/\/+$/, '')}/verify/EMP-303943</code>).
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Default Badge Preview Assets & Sample Data */}
@@ -1392,7 +1454,7 @@ export default function HrSettingsPage() {
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <ImageIcon className="w-4 h-4 text-red-500" />
-                Badge Preview Assets & Template Defaults (Saved to Supabase)
+                Badge Preview Assets & Template Defaults
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                 Configure default photo placeholder, company logo, and preview details shown in the 2D & 3D card designers when no specific employee record is selected.

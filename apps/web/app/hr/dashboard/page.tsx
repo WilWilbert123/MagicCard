@@ -19,8 +19,12 @@ import {
   Clock
 } from 'lucide-react';
 import { Employee, KioskDevice, PrintJobRecord } from '@/lib/data/enterpriseStore';
+import { EDITION_NAMES, hasFeature } from '@/lib/license/licenseValidator';
+import { STORAGE_KEY_DEVICE_ID } from '@/lib/license/deviceFingerprint';
 
 export default function HrDashboardPage() {
+  const [licenseEdition, setLicenseEdition] = useState<string>(EDITION_NAMES.proSmart);
+  const hasKiosks = hasFeature(licenseEdition, 'kiosks');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [kiosks, setKiosks] = useState<KioskDevice[]>([]);
   const [printJobs, setPrintJobs] = useState<PrintJobRecord[]>([]);
@@ -28,9 +32,22 @@ export default function HrDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const savedDeviceId =
+      typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '' : '';
+    const qs = savedDeviceId ? `?deviceId=${encodeURIComponent(savedDeviceId)}&t=${Date.now()}` : `?t=${Date.now()}`;
+
+    fetch(`/api/license${qs}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.data?.edition && json.data.edition !== 'Unlicensed') {
+          setLicenseEdition(json.data.edition);
+        }
+      })
+      .catch(() => { });
+
     Promise.all([
       fetch('/api/employees').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/api/kiosks').then((r) => r.json()).catch(() => ({ data: [] })),
+      fetch('/api/kiosks').then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
       fetch('/api/print-jobs').then((r) => r.json()).catch(() => ({ data: [] })),
       fetch('/api/branches').then((r) => r.json()).catch(() => ({ data: [] })),
     ]).then(([empRes, kRes, pjRes, brRes]) => {
@@ -69,13 +86,15 @@ export default function HrDashboardPage() {
           >
             Open Card Designer <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
-          <Link
-            href="/kiosk"
-            target="_blank"
-            className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shadow-sm transition flex items-center gap-1.5"
-          >
-            Launch KIOSK <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
+          {hasKiosks && (
+            <Link
+              href="/kiosk"
+              target="_blank"
+              className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shadow-sm transition flex items-center gap-1.5"
+            >
+              Launch KIOSK <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          )}
         </div>
       </div>
 

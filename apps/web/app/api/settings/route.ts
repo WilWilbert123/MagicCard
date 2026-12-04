@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { recordAuditLog } from '@/lib/audit/logger';
+import { isOfflineMode } from '@/lib/offline/config';
 
 const DEFAULT_SETTINGS = {
   allowSelfServiceReprint: true,
@@ -9,7 +10,9 @@ const DEFAULT_SETTINGS = {
   kioskInactivityTimeoutSeconds: 45,
   defaultBleedMm: 1.5,
   defaultSafeMarginMm: 3.0,
-  verificationBaseUrl: process.env.NEXT_PUBLIC_APP_URL || '',
+  qrCodeMode: 'OFFLINE_CARD' as 'OFFLINE_CARD' | 'OFFLINE_VCARD' | 'WEB_URL',
+  verificationBaseUrl: 'OFFLINE_CARD',
+  customVerificationUrl: process.env.NEXT_PUBLIC_APP_URL || '',
   defaultPreviewPhotoUrl: '',
   defaultCompanyLogoUrl: '',
   defaultPreviewName: 'Wilbert Gamis',
@@ -22,7 +25,7 @@ let settingsCache: { data: any; timestamp: number } | null = null;
 const CACHE_TTL_MS = 60 * 1000;
 
 function cleanVerificationUrl(rawUrl: any): string {
-  if (!rawUrl) return DEFAULT_SETTINGS.verificationBaseUrl;
+  if (!rawUrl) return '';
   let str = String(rawUrl).trim();
   try {
     while (typeof str === 'string' && ((str.startsWith('"') && str.endsWith('"')) || (str.startsWith('\\"') && str.endsWith('\\"')))) {
@@ -31,7 +34,7 @@ function cleanVerificationUrl(rawUrl: any): string {
       else break;
     }
   } catch {}
-  return str.replace(/^"|"$/g, '').replace(/\\/g, '').trim() || DEFAULT_SETTINGS.verificationBaseUrl;
+  return str.replace(/^"|"$/g, '').replace(/\\/g, '').trim().replace(/\/+$/, '');
 }
 
 export async function GET() {
@@ -49,9 +52,32 @@ export async function GET() {
 
     const sysMap = new Map((sysSettings || []).map((s: any) => [s.key, s.value]));
     const rawSysUrl = sysMap.get('verification_base_url');
+    const rawSysQrMode = sysMap.get('qr_code_mode');
 
     const settings = company?.settings || {};
-    const rawUrl = rawSysUrl ?? settings.verificationBaseUrl ?? settings.verification_base_url;
+    const rawUrl = rawSysUrl ?? settings.customVerificationUrl ?? settings.verificationBaseUrl ?? settings.verification_base_url;
+    const cleanedUrl = cleanVerificationUrl(rawUrl);
+
+    const parsedSysMode = cleanVerificationUrl(rawSysQrMode);
+    const savedMode = parsedSysMode || settings.qrCodeMode || settings.qr_code_mode;
+    const qrCodeMode: 'OFFLINE_CARD' | 'OFFLINE_VCARD' | 'WEB_URL' =
+      savedMode === 'OFFLINE_CARD' || savedMode === 'OFFLINE_VCARD' || savedMode === 'WEB_URL'
+        ? savedMode
+        : isOfflineMode()
+          ? 'OFFLINE_CARD'
+          : 'WEB_URL';
+
+    const customVerificationUrl =
+      cleanedUrl && cleanedUrl !== 'OFFLINE_CARD' && cleanedUrl !== 'OFFLINE_VCARD'
+        ? cleanedUrl
+        : cleanVerificationUrl(settings.customVerificationUrl || '');
+
+    const effectiveVerificationBaseUrl =
+      qrCodeMode === 'OFFLINE_CARD'
+        ? 'OFFLINE_CARD'
+        : qrCodeMode === 'OFFLINE_VCARD'
+          ? 'OFFLINE_VCARD'
+          : customVerificationUrl || 'OFFLINE_CARD';
 
     const merged = {
       allowSelfServiceReprint: settings.allowSelfServiceReprint ?? settings.allow_self_service_reprint ?? DEFAULT_SETTINGS.allowSelfServiceReprint,
@@ -59,7 +85,9 @@ export async function GET() {
       kioskInactivityTimeoutSeconds: settings.kioskInactivityTimeoutSeconds ?? settings.kiosk_inactivity_timeout_seconds ?? DEFAULT_SETTINGS.kioskInactivityTimeoutSeconds,
       defaultBleedMm: settings.defaultBleedMm ?? settings.default_bleed_mm ?? DEFAULT_SETTINGS.defaultBleedMm,
       defaultSafeMarginMm: settings.defaultSafeMarginMm ?? settings.default_safe_margin_mm ?? DEFAULT_SETTINGS.defaultSafeMarginMm,
-      verificationBaseUrl: cleanVerificationUrl(rawUrl),
+      qrCodeMode,
+      customVerificationUrl,
+      verificationBaseUrl: effectiveVerificationBaseUrl,
       defaultPreviewPhotoUrl: settings.defaultPreviewPhotoUrl ?? settings.default_preview_photo_url ?? '',
       defaultCompanyLogoUrl: settings.defaultCompanyLogoUrl ?? settings.default_company_logo_url ?? '',
       defaultPreviewName: settings.defaultPreviewName ?? settings.default_preview_name ?? 'Sample Employee',
@@ -86,7 +114,21 @@ export async function POST(request: Request) {
 
     const { data: company } = await admin.from('companies').select('id, settings').limit(1).single();
     
-    const cleanUrl = cleanVerificationUrl(body.verificationBaseUrl);
+    const requestedMode = body.qrCodeMode;
+    const qrCodeMode: 'OFFLINE_CARD' | 'OFFLINE_VCARD' | 'WEB_URL' =
+      requestedMode === 'OFFLINE_CARD' || requestedMode === 'OFFLINE_VCARD' || requestedMode === 'WEB_URL'
+        ? requestedMode
+        : isOfflineMode()
+          ? 'OFFLINE_CARD'
+          : 'WEB_URL';
+    const customUrl = cleanVerificationUrl(body.customVerificationUrl ?? body.verificationBaseUrl);
+    const effectiveBaseUrl =
+      qrCodeMode === 'OFFLINE_CARD'
+        ? 'OFFLINE_CARD'
+        : qrCodeMode === 'OFFLINE_VCARD'
+          ? 'OFFLINE_VCARD'
+          : customUrl;
+
     const newSettings = {
       ...(company?.settings || {}),
       allowSelfServiceReprint: typeof body.allowSelfServiceReprint === 'boolean' ? body.allowSelfServiceReprint : true,
@@ -94,7 +136,9 @@ export async function POST(request: Request) {
       kioskInactivityTimeoutSeconds: Number(body.kioskInactivityTimeoutSeconds) || 45,
       defaultBleedMm: Number(body.defaultBleedMm) || 1.5,
       defaultSafeMarginMm: Number(body.defaultSafeMarginMm) || 3.0,
-      verificationBaseUrl: cleanUrl,
+      qrCodeMode,
+      customVerificationUrl: customUrl,
+      verificationBaseUrl: effectiveBaseUrl,
       defaultPreviewPhotoUrl: body.defaultPreviewPhotoUrl ?? '',
       defaultCompanyLogoUrl: body.defaultCompanyLogoUrl ?? '',
       defaultPreviewName: body.defaultPreviewName ?? 'Sample Employee',
@@ -126,7 +170,8 @@ export async function POST(request: Request) {
           { company_id: company.id, key: 'kiosk_inactivity_timeout_seconds', value: JSON.stringify(newSettings.kioskInactivityTimeoutSeconds) },
           { company_id: company.id, key: 'default_bleed_mm', value: JSON.stringify(newSettings.defaultBleedMm) },
           { company_id: company.id, key: 'default_safe_margin_mm', value: JSON.stringify(newSettings.defaultSafeMarginMm) },
-          { company_id: company.id, key: 'verification_base_url', value: JSON.stringify(cleanUrl) },
+          { company_id: company.id, key: 'qr_code_mode', value: JSON.stringify(qrCodeMode) },
+          { company_id: company.id, key: 'verification_base_url', value: JSON.stringify(effectiveBaseUrl) },
           { company_id: company.id, key: 'default_preview_photo_url', value: JSON.stringify(newSettings.defaultPreviewPhotoUrl) },
           { company_id: company.id, key: 'default_company_logo_url', value: JSON.stringify(newSettings.defaultCompanyLogoUrl) },
         ];

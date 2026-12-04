@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { getRealSystemSerialNumber } from '@/lib/license/systemHardware';
+import { initClockGuard, verifyAndAdvanceClockGuard } from '@/lib/license/clockGuard';
 import {
   validateProductKeys,
   evaluateLicenseStatus,
@@ -93,7 +94,9 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const evaluation = evaluateLicenseStatus(parsedRecord);
+    const baseEvaluation = evaluateLicenseStatus(parsedRecord);
+    baseEvaluation.productId = targetSerialNumber;
+    const evaluation = await verifyAndAdvanceClockGuard(admin, parsedRecord, baseEvaluation);
     evaluation.productId = targetSerialNumber;
 
     return NextResponse.json({
@@ -230,6 +233,13 @@ export async function POST(request: Request) {
           value: validation.license,
         }, { onConflict: 'company_id,key' });
       }
+    }
+
+    // Initialize forward-only SQLite clock guard for timed licenses (Lifetime skips it)
+    try {
+      await initClockGuard(admin, validation.license);
+    } catch (clockErr) {
+      console.warn('Could not initialize license clock guard:', clockErr);
     }
 
     const evaluation = evaluateLicenseStatus(validation.license);

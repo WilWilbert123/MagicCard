@@ -97,7 +97,8 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
         .then((json) => {
           if (cancelled) return;
           const data = json?.data;
-          if (!data || !data.isValid || !data.edition || data.edition === 'Unlicensed') {
+          const isLicenseActive = Boolean(data?.isRegistered && !data?.isExpired && data?.edition && data.edition !== 'Unlicensed');
+          if (!isLicenseActive) {
             setLicenseValid(false);
             setLicenseEdition('Unlicensed');
             forceLogoutToLicenseScreen();
@@ -543,28 +544,11 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
         <header className="h-16 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-[#0f172a]/60 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-20 shadow-xs transition-colors duration-300">
-          <div className="flex items-center gap-4">
-            {/* Branch Selector */}
-            <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-              <select
-                value={selectedBranch}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-                className="bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-red-500"
-              >
-                <option value="ALL">All Branches (Global)</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <div className="flex items-center gap-4" />
 
           {/* User & Mode Actions */}
           <div className="flex items-center gap-4">
-            <OfflineSyncBadge />
+            {/* Offline Sync Status Badge hidden for clean desktop UI */}
             <button
               onClick={toggleTheme}
               className="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
@@ -741,7 +725,7 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
                 Built 100% End-to-End from Scratch
               </p>
               <p>
-                Architected and developed this entire enterprise system single-handedly — Next.js 15 frontend, Supabase backend APIs, custom 2D/3D WebGL engine, C# kiosk agent hardware service, desktop installers, PM2 daemons, and VBS auto-launch scripts.
+                Architected and developed single-handedly as a standalone desktop ID issuance platform — Next.js 15 app, embedded SQLite database, custom 2D/3D card engine, .NET 9 WebView2 native desktop app, C# hardware print agent, and hardware-bound licensing.
               </p>
             </div>
 
@@ -750,19 +734,19 @@ export default function HrLayout({ children }: { children: React.ReactNode }) {
                 Next.js 15
               </span>
               <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                Supabase
+                SQLite Engine
               </span>
               <span className="px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                3D WebGL Engine
+                2D/3D Card Engine
               </span>
               <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                C# Kiosk Agent
+                .NET 9 WebView2
               </span>
               <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                PM2 Daemon
+                C# Print Agent
               </span>
               <span className="px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-                Windows VBS Launcher
+                Hardware Licensing
               </span>
             </div>
           </div>

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { getSqliteDb } from '../sqliteDb';
+import { getSqliteDb, hashOfflinePassword } from '../sqliteDb';
 import { createSqliteSupabaseClient } from '../sqliteSupabaseAdapter';
 import { authenticateOfflineUser } from '../offlineAuth';
 import { verifyLocalSessionToken } from '../sessionToken';
@@ -26,12 +26,22 @@ describe('Hybrid Offline SQLite Engine', () => {
     }
   });
 
-  it('authenticates default offline admin and verifies HMAC session token', async () => {
-    const auth = await authenticateOfflineUser('admin@magiccard.local', 'Admin@123456');
+  it('authenticates offline admin from SQLite and verifies HMAC session token', async () => {
+    const db = getSqliteDb();
+    const testEmail = 'test-admin@example.local';
+    const testPass = 'TestOnlyPass!123';
+    const now = new Date().toISOString();
+
+    db.prepare(
+      `INSERT OR REPLACE INTO local_auth_users (id, email, full_name, password_hash, role_name, user_metadata, created_at, updated_at)
+       VALUES ('00000000-0000-4000-8000-000000000771', ?, 'Test Admin', ?, 'Super Admin', '{}', ?, ?)`
+    ).run(testEmail, hashOfflinePassword(testPass), now, now);
+
+    const auth = await authenticateOfflineUser(testEmail, testPass);
     expect(auth).not.toBeNull();
     const verified = await verifyLocalSessionToken(auth!.token);
     expect(verified).not.toBeNull();
-    expect(verified!.email).toBe('admin@magiccard.local');
+    expect(verified!.email).toBe(testEmail);
   });
 
   it('supports Supabase-compatible CRUD, embedded relation joins, and queues sync outbox', async () => {

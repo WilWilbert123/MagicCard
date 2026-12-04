@@ -104,15 +104,23 @@ async function main() {
 
   // 4. Publish KioskAgent.exe + Native MagicCardDesktop.exe
   console.log('\n[4/5] Building native Windows KioskAgent.exe & MagicCardDesktop.exe...');
+  const nugetCache = path.join(process.env.USERPROFILE || '', '.nuget', 'packages');
+  const sourceFlag = fs.existsSync(nugetCache) ? `--source "${nugetCache}"` : '';
   const agentDestDir = path.join(bundleDir, 'kiosk-agent');
   if (fs.existsSync(path.join(agentDir, 'KioskAgent.csproj'))) {
-    run(`dotnet publish KioskAgent.csproj -c Release -o "${agentDestDir}"`, agentDir);
+    run(`dotnet publish KioskAgent.csproj -c Release ${sourceFlag} -o "${agentDestDir}"`, agentDir);
   }
 
-  run(`dotnet publish MagicCardDesktop.csproj -c Release -o "${bundleDir}"`, launcherDir);
+  run(`dotnet publish MagicCardDesktop.csproj -c Release ${sourceFlag} -o "${bundleDir}"`, launcherDir);
 
-  // 5. Write 1-Click Install_MagicCard.bat and Uninstall_BismacCard.bat inside the bundle
-  console.log('\n[5/5] Creating 1-Click Installer & Windows Control Panel Uninstaller...');
+  // 5. Write ONLY ONE clean installer (installerOffline/Bismac-Installer.bat) + Uninstaller inside bundle
+  console.log('\n[5/5] Creating Bismac-Installer.bat & Windows Control Panel Uninstaller...');
+
+  // Clean up any legacy duplicate installer/build scripts in installerOffline root
+  for (const legacy of ['BUILD_INSTALLER.bat', 'BUILD_PURE_OFFLINE.bat', 'Install_MagicCard.bat']) {
+    const legacyPath = path.join(installerRootDir, legacy);
+    if (fs.existsSync(legacyPath)) fs.rmSync(legacyPath, { force: true });
+  }
 
   const uninstallBat = `@echo off
 title Uninstall Bismac Card
@@ -124,7 +132,7 @@ echo.
 echo [1/4] Stopping running Bismac Card processes...
 taskkill /F /IM MagicCardDesktop.exe >nul 2>&1
 taskkill /F /IM KioskAgent.exe >nul 2>&1
-powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
 timeout /t 1 >nul
 
 echo [2/4] Removing Desktop and Start Menu shortcuts...
@@ -154,39 +162,50 @@ pause
 
   fs.writeFileSync(path.join(bundleDir, 'Uninstall_BismacCard.bat'), uninstallBat, 'utf8');
 
+  const bundleFolderName = path.basename(bundleDir);
   const installBat = `@echo off
-title Bismac Card - Offline Installer
+title Bismac Card - Installer
 echo ============================================================
-echo   INSTALLING BISMAC CARD (HYBRID OFFLINE EDITION)
+echo   INSTALLING BISMAC CARD (OFFLINE DESKTOP EDITION)
 echo ============================================================
 echo.
 
+set "SRC_DIR=%~dp0${bundleFolderName}"
 set "INSTALL_DIR=%LocalAppData%\\MagicCardDesktop"
 set "DATA_DIR=%ProgramData%\\MagicCard"
+
+if not exist "%SRC_DIR%\\MagicCardDesktop.exe" (
+  echo [ERROR] Application bundle not found at:
+  echo         %SRC_DIR%\\MagicCardDesktop.exe
+  echo.
+  echo Please make sure the "${bundleFolderName}" folder is next to Bismac-Installer.bat.
+  pause
+  exit /b 1
+)
 
 echo [0/4] Stopping any running Bismac Card processes...
 taskkill /F /IM MagicCardDesktop.exe >nul 2>&1
 taskkill /F /IM KioskAgent.exe >nul 2>&1
-powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
 timeout /t 1 >nul
 
 echo [1/4] Installing application files to %INSTALL_DIR%...
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 if exist "%INSTALL_DIR%\\web-server\\.next" rmdir /S /Q "%INSTALL_DIR%\\web-server\\.next" >nul 2>&1
 if exist "%INSTALL_DIR%\\web-server\\apps\\web\\.next" rmdir /S /Q "%INSTALL_DIR%\\web-server\\apps\\web\\.next" >nul 2>&1
-robocopy "%~dp0." "%INSTALL_DIR%" /E /NFL /NDL /NJH /NJS /nc /ns /np >nul
+robocopy "%SRC_DIR%" "%INSTALL_DIR%" /E /NFL /NDL /NJH /NJS /nc /ns /np >nul
 
 echo [2/4] Setting up local SQLite database...
 if not exist "%DATA_DIR%" mkdir "%DATA_DIR%"
 if not exist "%DATA_DIR%\\magiccard.db" (
-  if exist "%~dp0seed-data\\magiccard.db" copy /Y "%~dp0seed-data\\magiccard.db" "%DATA_DIR%\\magiccard.db" >nul
+  if exist "%SRC_DIR%\\seed-data\\magiccard.db" copy /Y "%SRC_DIR%\\seed-data\\magiccard.db" "%DATA_DIR%\\magiccard.db" >nul
 )
-if exist "%~dp0seed-data\\uploads" (
-  robocopy "%~dp0seed-data\\uploads" "%DATA_DIR%\\uploads" /E /XC /XN /XO /NFL /NDL /NJH /NJS /nc /ns /np >nul
+if exist "%SRC_DIR%\\seed-data\\uploads" (
+  robocopy "%SRC_DIR%\\seed-data\\uploads" "%DATA_DIR%\\uploads" /E /XC /XN /XO /NFL /NDL /NJH /NJS /nc /ns /np >nul
 )
 
 echo [3/4] Creating Bismac Card Desktop and Start Menu shortcuts...
-powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop'); $prog = [Environment]::GetFolderPath('Programs'); $ico = '%INSTALL_DIR%\\app.ico'; if (Test-Path ($desk + '\\MagicCard ID System.lnk')) { Remove-Item ($desk + '\\MagicCard ID System.lnk') -Force }; $s = $ws.CreateShortcut($desk + '\\Bismac Card.lnk'); $s.TargetPath = '%INSTALL_DIR%\\MagicCardDesktop.exe'; $s.WorkingDirectory = '%INSTALL_DIR%'; $s.IconLocation = $ico; $s.Description = 'Bismac Card - Enterprise ID System (Offline + Realtime Sync)'; $s.Save(); $sm = $ws.CreateShortcut($prog + '\\Bismac Card.lnk'); $sm.TargetPath = '%INSTALL_DIR%\\MagicCardDesktop.exe'; $sm.WorkingDirectory = '%INSTALL_DIR%'; $sm.IconLocation = $ico; $sm.Description = 'Bismac Card - Enterprise ID System'; $sm.Save()"
+powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop'); $prog = [Environment]::GetFolderPath('Programs'); $ico = '%INSTALL_DIR%\\app.ico'; if (Test-Path ($desk + '\\MagicCard ID System.lnk')) { Remove-Item ($desk + '\\MagicCard ID System.lnk') -Force }; $s = $ws.CreateShortcut($desk + '\\Bismac Card.lnk'); $s.TargetPath = '%INSTALL_DIR%\\MagicCardDesktop.exe'; $s.WorkingDirectory = '%INSTALL_DIR%'; $s.IconLocation = $ico; $s.Description = 'Bismac Card - Enterprise ID System'; $s.Save(); $sm = $ws.CreateShortcut($prog + '\\Bismac Card.lnk'); $sm.TargetPath = '%INSTALL_DIR%\\MagicCardDesktop.exe'; $sm.WorkingDirectory = '%INSTALL_DIR%'; $sm.IconLocation = $ico; $sm.Description = 'Bismac Card - Enterprise ID System'; $sm.Save()"
 
 echo [4/4] Registering Bismac Card in Windows Control Panel (Apps ^& Features)...
 reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BismacCard" /v "DisplayName" /t REG_SZ /d "Bismac Card" /f >nul
@@ -206,17 +225,27 @@ start "" "%INSTALL_DIR%\\MagicCardDesktop.exe"
 timeout /t 2 >nul
 `;
 
-  fs.writeFileSync(path.join(bundleDir, 'Install_MagicCard.bat'), installBat, 'utf8');
+  // Write ONLY ONE installer at installerOffline/Bismac-Installer.bat
+  fs.writeFileSync(path.join(installerRootDir, 'Bismac-Installer.bat'), installBat, 'utf8');
 
   const clearKeyBat = path.join(installerRootDir, 'Clear_Product_Key.bat');
   if (fs.existsSync(clearKeyBat)) {
     fs.copyFileSync(clearKeyBat, path.join(bundleDir, 'Clear_Product_Key.bat'));
   }
 
+  const dbViewerScript = path.join(desktopDir, 'scripts', 'db-viewer.mjs');
+  if (fs.existsSync(dbViewerScript)) {
+    fs.copyFileSync(dbViewerScript, path.join(bundleDir, 'db-viewer.mjs'));
+  }
+  const dbViewerBat = path.join(installerRootDir, 'Bismac_DB_Viewer.bat');
+  if (fs.existsSync(dbViewerBat)) {
+    fs.copyFileSync(dbViewerBat, path.join(bundleDir, 'Bismac_DB_Viewer.bat'));
+  }
+
   console.log('\n====================================================');
-  console.log(`  BUILD SUCCESSFUL! (${totalRows} Supabase records pre-loaded)`);
-  console.log(`  Location: ${bundleDir}`);
-  console.log('  Run Install_MagicCard.bat to install on any PC!');
+  console.log(`  BUILD SUCCESSFUL! (${totalRows} records pre-loaded)`);
+  console.log(`  Installer: ${path.join(installerRootDir, 'Bismac-Installer.bat')}`);
+  console.log('  Double-click Bismac-Installer.bat to install on any PC!');
   console.log('====================================================');
 }
 

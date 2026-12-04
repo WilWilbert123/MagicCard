@@ -347,6 +347,36 @@ function MiniCard2DPreview({ layout, settings }: { layout?: any; settings?: any 
                         />
                       </svg>
                     )}
+                    {el.shapeType === 'CHEVRON_V' && (
+                      <svg className="w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <path
+                          d="M 0 0 L 100 0 L 100 62 L 50 100 L 0 62 Z"
+                          fill={el.fill || '#1e3a8a'}
+                          stroke={el.stroke || 'none'}
+                          strokeWidth={el.strokeWidth || 0}
+                        />
+                      </svg>
+                    )}
+                    {el.shapeType === 'ARC_CURVE' && (
+                      <svg className="w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <path
+                          d="M 0 0 L 100 0 L 100 68 Q 50 118 0 68 Z"
+                          fill={el.fill || '#0f766e'}
+                          stroke={el.stroke || 'none'}
+                          strokeWidth={el.strokeWidth || 0}
+                        />
+                      </svg>
+                    )}
+                    {el.shapeType === 'CORNER_RIBBON' && (
+                      <svg className="w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <path
+                          d="M 100 0 L 100 100 L 0 100 Z"
+                          fill={el.fill || '#991b1b'}
+                          stroke={el.stroke || 'none'}
+                          strokeWidth={el.strokeWidth || 0}
+                        />
+                      </svg>
+                    )}
                     {el.shapeType === 'SMOKE' && (
                       <div
                         style={{
@@ -854,10 +884,6 @@ export default function HrCardDesignsPage() {
                           {tpl.branchName}
                         </span>
                       )}
-
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-400 dark:border-emerald-800 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" /> Published ({tpl.versionTag})
-                      </span>
                     </div>
 
                     {/* Small History Button */}
@@ -874,7 +900,7 @@ export default function HrCardDesignsPage() {
                     </button>
                   </div>
 
-                  {/* Title & Description */}
+                  {/* Title */}
                   <div>
                     <h2 className="text-base font-bold text-slate-900 dark:text-white mb-0.5 flex items-center gap-2">
                       {tpl.name}
@@ -884,9 +910,6 @@ export default function HrCardDesignsPage() {
                         </span>
                       )}
                     </h2>
-                    <p className="text-slate-500 dark:text-slate-400 text-xs leading-relaxed line-clamp-2">
-                      {tpl.description || 'Custom ID badge template for corporate personnel credentials.'}
-                    </p>
                   </div>
                 </div>
 

@@ -44,6 +44,7 @@ export type EditionFeature =
   | 'multiBranch'
   | 'departments'
   | 'positions'
+  | 'preview3d'
   | 'kiosks'
   | 'auditLogs'
   | 'clearTables';
@@ -65,6 +66,7 @@ const PRO_FEATURES: EditionFeature[] = [
   'multiBranch',
   'departments',
   'positions',
+  'preview3d',
 ];
 
 const PRO_SMART_ONLY_FEATURES: EditionFeature[] = [
@@ -81,6 +83,7 @@ export const EDITION_FEATURES: Record<
     maxTemplates: number;
     maxAccounts: number;
     maxBranches: number;
+    maxLayoutPresets: number;
     features: EditionFeature[];
   }
 > = {
@@ -89,6 +92,7 @@ export const EDITION_FEATURES: Record<
     maxTemplates: 1,
     maxAccounts: 1,
     maxBranches: 1,
+    maxLayoutPresets: 0,
     features: [],
   },
   pro: {
@@ -96,6 +100,7 @@ export const EDITION_FEATURES: Record<
     maxTemplates: 5,
     maxAccounts: 4,
     maxBranches: 5,
+    maxLayoutPresets: 9,
     features: PRO_FEATURES,
   },
   proSmart: {
@@ -103,6 +108,7 @@ export const EDITION_FEATURES: Record<
     maxTemplates: Infinity,
     maxAccounts: Infinity,
     maxBranches: Infinity,
+    maxLayoutPresets: Infinity,
     features: [...PRO_FEATURES, ...PRO_SMART_ONLY_FEATURES],
   },
 };
@@ -141,6 +147,11 @@ export function getMaxAccounts(edition: string | null | undefined): number {
 export function getMaxBranches(edition: string | null | undefined): number {
   const tier = getEditionTier(edition);
   return tier ? EDITION_FEATURES[tier].maxBranches : 0;
+}
+
+export function getMaxLayoutPresets(edition: string | null | undefined): number {
+  const tier = getEditionTier(edition);
+  return tier ? EDITION_FEATURES[tier].maxLayoutPresets : 0;
 }
 
 export function getRequiredEditionForRoute(
@@ -298,9 +309,9 @@ export function extractSerialFL(productId: string): string {
 
 export function validateProductKeys(
   productId: string,
-  productKey1_Main: string,    // txtProductkey1 in RG Generator (Main Validation Key)
-  productKey2_Duration: string,// txtProductkey2 in RG Generator (Duration Key)
-  productKey3_SystemType: string,// txtProductkey3 in RG Generator (System Type)
+  productKey1_Main: string,    // txtProductkey1 in Key Generator (Main Validation Key)
+  productKey2_Duration: string,// txtProductkey2 in Key Generator (Duration Key)
+  productKey3_SystemType: string,// txtProductkey3 in Key Generator (System Type)
   existingInstalledAt?: string
 ): { valid: boolean; license?: LicenseRecord; message?: string } {
   const cleanProductId = String(productId || '').trim();
@@ -334,7 +345,7 @@ export function validateProductKeys(
   if (!isMainKeyValid) {
     return {
       valid: false,
-      message: `Product Key 1 is incorrect for Hardware Serial ${cleanProductId}. Please check the key in RG Generator.`,
+      message: `Product Key 1 is incorrect for Hardware Serial ${cleanProductId}. Please check the key in Key Generator.`,
     };
   }
 
