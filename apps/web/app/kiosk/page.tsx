@@ -23,6 +23,8 @@ import { enterpriseStore, Employee, DEFAULT_CR80_TEMPLATE } from '@/lib/data/ent
 import { renderCardToCanvas } from '@workspace/card-engine';
 import { toast } from '@/components/ui/Toast';
 import Card2DViewer from '@/components/card/Card2DViewer';
+import { hasFeature } from '@/lib/license/licenseValidator';
+import { STORAGE_KEY_DEVICE_ID } from '@/lib/license/deviceFingerprint';
 
 import PixelBlast from '@/components/kiosk/PixelBlast';
 
@@ -218,6 +220,22 @@ export default function KioskMainPage() {
   const [printerMode, setPrinterMode] = useState<'HARDWARE' | 'SIMULATION'>('HARDWARE');
   const [localKioskId, setLocalKioskId] = useState<string>('KIOSK-001');
   const [isTerminalDisabled, setIsTerminalDisabled] = useState<boolean>(false);
+  const [kioskEditionBlocked, setKioskEditionBlocked] = useState<boolean>(false);
+
+  useEffect(() => {
+    const savedDeviceId =
+      typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '' : '';
+    const qs = savedDeviceId ? `?deviceId=${encodeURIComponent(savedDeviceId)}&t=${Date.now()}` : `?t=${Date.now()}`;
+    fetch(`/api/license${qs}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        const ed = json?.data?.edition || '';
+        if (!hasFeature(ed, 'kiosks')) {
+          setKioskEditionBlocked(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -599,6 +617,29 @@ export default function KioskMainPage() {
     setErrorMessage('');
     setCurrentPrintStepIndex(0);
   };
+
+  if (kioskEditionBlocked) {
+    return (
+      <div className="min-h-screen w-full flex flex-col justify-center items-center bg-[#070a11] text-white p-8 text-center">
+        <div className="max-w-md rounded-2xl bg-[#111827] border border-slate-800 p-8 shadow-2xl space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+            <AlertCircle className="w-7 h-7" />
+          </div>
+          <h1 className="text-xl font-bold text-white">KIOSK Mode Requires Pro Smart Edition</h1>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Self-service KIOSK terminals are available exclusively on Bismac Card Pro Smart Edition.
+          </p>
+          <a
+            href="/hr/dashboard"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Return to Dashboard
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen w-full flex flex-col justify-center items-center bg-[#070a11] text-white select-none overflow-hidden touch-none font-sans relative">

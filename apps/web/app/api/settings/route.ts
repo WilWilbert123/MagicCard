@@ -67,10 +67,14 @@ export async function GET() {
           ? 'OFFLINE_CARD'
           : 'WEB_URL';
 
-    const customVerificationUrl =
+    const rawCustomUrl =
       cleanedUrl && cleanedUrl !== 'OFFLINE_CARD' && cleanedUrl !== 'OFFLINE_VCARD'
         ? cleanedUrl
         : cleanVerificationUrl(settings.customVerificationUrl || '');
+    const customVerificationUrl =
+      rawCustomUrl && !rawCustomUrl.toLowerCase().includes('vercel.app')
+        ? rawCustomUrl
+        : 'https://sample.com';
 
     const effectiveVerificationBaseUrl =
       qrCodeMode === 'OFFLINE_CARD'

@@ -23,7 +23,7 @@ import { EDITION_NAMES, hasFeature } from '@/lib/license/licenseValidator';
 import { STORAGE_KEY_DEVICE_ID } from '@/lib/license/deviceFingerprint';
 
 export default function HrDashboardPage() {
-  const [licenseEdition, setLicenseEdition] = useState<string>(EDITION_NAMES.proSmart);
+  const [licenseEdition, setLicenseEdition] = useState<string>('');
   const hasKiosks = hasFeature(licenseEdition, 'kiosks');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [kiosks, setKiosks] = useState<KioskDevice[]>([]);
@@ -98,8 +98,8 @@ export default function HrDashboardPage() {
         </div>
       </div>
 
-      {/* Row 1: Core Metrics Grid (6 cards) */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      {/* Row 1: Core Metrics Grid (6 cards on Pro Smart, 3 employee cards on Classic & Pro) */}
+      <div className={`grid gap-4 ${hasKiosks ? 'grid-cols-2 md:grid-cols-3 lg:grid-cols-6' : 'grid-cols-1 sm:grid-cols-3'}`}>
         {/* Total Employees */}
         <div className="p-4 rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between mb-2">
@@ -142,47 +142,51 @@ export default function HrDashboardPage() {
           </div>
         </div>
 
-        {/* Total KIOSKs */}
-        <div className="p-4 rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total KIOSKs</span>
-            <Monitor className="w-4 h-4 text-slate-400" />
-          </div>
-          <div className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            {isLoading ? '...' : totalKiosks}
-          </div>
-          <div className="text-[11px] text-slate-500 mt-1.5">
-            {totalKiosks === 0 ? 'None Registered' : `${branchesCount} Branch Locations`}
-          </div>
-        </div>
+        {hasKiosks && (
+          <>
+            {/* Total KIOSKs */}
+            <div className="p-4 rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total KIOSKs</span>
+                <Monitor className="w-4 h-4 text-slate-400" />
+              </div>
+              <div className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                {isLoading ? '...' : totalKiosks}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1.5">
+                {totalKiosks === 0 ? 'None Registered' : `${branchesCount} Branch Locations`}
+              </div>
+            </div>
 
-        {/* Online KIOSKs */}
-        <div className="p-4 rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Online KIOSKs</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          </div>
-          <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tracking-tight">
-            {isLoading ? '...' : onlineKiosks}
-          </div>
-          <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1.5">
-            {totalKiosks > 0 ? `${Math.round((onlineKiosks / totalKiosks) * 100)}% Fleet Uptime` : 'No Fleet'}
-          </div>
-        </div>
+            {/* Online KIOSKs */}
+            <div className="p-4 rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Online KIOSKs</span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tracking-tight">
+                {isLoading ? '...' : onlineKiosks}
+              </div>
+              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1.5">
+                {totalKiosks > 0 ? `${Math.round((onlineKiosks / totalKiosks) * 100)}% Fleet Uptime` : 'No Fleet'}
+              </div>
+            </div>
 
-        {/* Offline KIOSKs */}
-        <div className="p-4 rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Offline KIOSKs</span>
-            <AlertCircle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-          </div>
-          <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 tracking-tight">
-            {isLoading ? '...' : offlineKiosks}
-          </div>
-          <div className="text-[11px] text-slate-500 mt-1.5">
-            {offlineKiosks > 0 ? 'Needs Attention' : 'All Systems Nominal'}
-          </div>
-        </div>
+            {/* Offline KIOSKs */}
+            <div className="p-4 rounded-xl bg-white dark:bg-[#111827]/90 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Offline KIOSKs</span>
+                <AlertCircle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+              </div>
+              <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 tracking-tight">
+                {isLoading ? '...' : offlineKiosks}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1.5">
+                {offlineKiosks > 0 ? 'Needs Attention' : 'All Systems Nominal'}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Row 2: Production Printing & Template Status (4 cards) */}
@@ -248,12 +252,14 @@ export default function HrDashboardPage() {
             <div className="text-xl font-bold text-slate-900 dark:text-white">v2.0.0 (Published)</div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">CR80 Double-Sided</div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Fleet Synced</span>
-            <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-              {totalKiosks > 0 ? `${onlineKiosks}/${totalKiosks} Online` : 'No Terminals'}
-            </span>
-          </div>
+          {hasKiosks && (
+            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span className="text-slate-500 dark:text-slate-400">Fleet Synced</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                {totalKiosks > 0 ? `${onlineKiosks}/${totalKiosks} Online` : 'No Terminals'}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -341,7 +347,7 @@ export default function HrDashboardPage() {
                 <tr>
                   <th className="px-5 py-3 font-medium">Job Number</th>
                   <th className="px-5 py-3 font-medium">Employee</th>
-                  <th className="px-5 py-3 font-medium">KIOSK</th>
+                  {hasKiosks && <th className="px-5 py-3 font-medium">KIOSK</th>}
                   <th className="px-5 py-3 font-medium">Status</th>
                   <th className="px-5 py-3 font-medium">Time</th>
                 </tr>
@@ -349,13 +355,13 @@ export default function HrDashboardPage() {
               <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-6 text-center text-slate-500">
+                    <td colSpan={hasKiosks ? 5 : 4} className="px-5 py-6 text-center text-slate-500">
                       Loading print jobs...
                     </td>
                   </tr>
                 ) : printJobs.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-6 text-center text-slate-500">
+                    <td colSpan={hasKiosks ? 5 : 4} className="px-5 py-6 text-center text-slate-500">
                       No print jobs recorded yet.
                     </td>
                   </tr>
@@ -364,7 +370,7 @@ export default function HrDashboardPage() {
                     <tr key={job.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
                       <td className="px-5 py-3 font-mono text-xs text-slate-600 dark:text-slate-400">{job.jobNumber}</td>
                       <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">{job.employeeName}</td>
-                      <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{job.kioskCode}</td>
+                      {hasKiosks && <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{job.kioskCode}</td>}
                       <td className="px-5 py-3">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${job.status === 'COMPLETED'
                           ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/60'
