@@ -353,7 +353,8 @@ export default function HrSettingsPage() {
           setDefaultBleedMm(json.data.defaultBleedMm ?? 1.5);
           setDefaultSafeMarginMm(json.data.defaultSafeMarginMm ?? 3.0);
           setQrCodeMode(json.data.qrCodeMode ?? 'OFFLINE_CARD');
-          setVerificationBaseUrl(json.data.customVerificationUrl ?? (json.data.verificationBaseUrl && !json.data.verificationBaseUrl.startsWith('OFFLINE_') ? json.data.verificationBaseUrl : ''));
+          const loadedCustomUrl = json.data.customVerificationUrl ?? (json.data.verificationBaseUrl && !json.data.verificationBaseUrl.startsWith('OFFLINE_') ? json.data.verificationBaseUrl : '');
+          setVerificationBaseUrl(loadedCustomUrl && !loadedCustomUrl.includes('vercel.app') ? loadedCustomUrl : 'https://sample.com');
           setDefaultPreviewPhotoUrl(json.data.defaultPreviewPhotoUrl ?? '');
           setDefaultCompanyLogoUrl(json.data.defaultCompanyLogoUrl ?? '');
           setDefaultPreviewName(json.data.defaultPreviewName ?? 'Michael Brown');
@@ -1439,11 +1440,11 @@ export default function HrSettingsPage() {
                   required
                   value={verificationBaseUrl}
                   onChange={(e) => setVerificationBaseUrl(e.target.value)}
-                  placeholder="http://192.168.1.50:3456"
+                  placeholder="https://sample.com"
                   className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white font-mono"
                 />
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 block">
-                  Encoded into printed QR codes (e.g. <code className="text-red-500 font-mono">{(verificationBaseUrl || 'http://192.168.1.50:3456').replace(/\/+$/, '')}/verify/EMP-303943</code>).
+                  Encoded into printed QR codes (e.g. <code className="text-red-500 font-mono">{(verificationBaseUrl || 'https://sample.com').replace(/\/+$/, '')}/verify/EMP-303943</code>).
                 </span>
               </div>
             )}

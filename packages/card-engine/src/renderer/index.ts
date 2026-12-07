@@ -446,13 +446,14 @@ async function drawQRCode(
     lightColor = '#00000000';
   }
 
+  const autoEcLevel = resolvedData.length > 80 ? 'L' : 'M';
   const dataUrl = await generateQRCodeDataUrl(resolvedData, {
     width: el.width,
     color: {
       dark: el.foregroundColor || '#000000',
       light: lightColor,
     },
-    errorCorrectionLevel: el.errorCorrectionLevel || 'M',
+    errorCorrectionLevel: el.errorCorrectionLevel || autoEcLevel,
   });
 
   await drawImageFromUrl(ctx, dataUrl, el.x, el.y, el.width, el.height, 0, 0, 'transparent', signal);

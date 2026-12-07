@@ -91,30 +91,15 @@ export function formatOfflineIdCardQr(employee: EmployeeResolutionContext): stri
     ['Role', role],
     ['Dept', dept],
     ['Branch', branch],
+    ['Status', status],
   ];
-  if (employee.contactNumber) rows.push(['Phone', employee.contactNumber]);
-  if (employee.email) rows.push(['Email', employee.email]);
-  rows.push(['Status', status]);
 
-  const maxValLen = 22;
   const lines = rows.map(([k, v]) => {
     const cleanVal = String(v || 'N/A').replace(/\s+/g, ' ').trim();
-    const clipped = cleanVal.length > maxValLen ? cleanVal.slice(0, maxValLen - 1) + '…' : cleanVal;
-    return `${k.padEnd(6, ' ')} : ${clipped}`;
+    return `${k}: ${cleanVal}`;
   });
 
-  const innerWidth = Math.max(26, ...lines.map((l) => l.length));
-  const top = `┌${'─'.repeat(innerWidth + 2)}┐`;
-  const title = 'OFFICIAL ID CARD';
-  const padTotal = Math.max(0, innerWidth - title.length);
-  const padLeft = Math.floor(padTotal / 2);
-  const padRight = padTotal - padLeft;
-  const header = `│ ${' '.repeat(padLeft)}${title}${' '.repeat(padRight)} │`;
-  const sep = `├${'─'.repeat(innerWidth + 2)}┤`;
-  const body = lines.map((l) => `│ ${l.padEnd(innerWidth, ' ')} │`).join('\n');
-  const bottom = `└${'─'.repeat(innerWidth + 2)}┘`;
-
-  return `${top}\n${header}\n${sep}\n${body}\n${bottom}`;
+  return `OFFICIAL ID CARD\n${lines.join('\n')}`;
 }
 
 export function formatOfflineVCardQr(employee: EmployeeResolutionContext): string {
@@ -126,19 +111,22 @@ export function formatOfflineVCardQr(employee: EmployeeResolutionContext): strin
   const role = employee.position || empAny.positionTitle || 'Employee';
   const dept = employee.department || empAny.departmentName || '';
   const branch = employee.branch || empAny.branchName || '';
+  const rawStatus = String(empAny.employmentStatus || empAny.status || 'ACTIVE').toUpperCase();
+  const status = rawStatus === 'ACTIVE' ? 'VERIFIED ACTIVE' : rawStatus;
+  const orgParts = [branch, dept].filter(Boolean);
   const lines = [
     'BEGIN:VCARD',
     'VERSION:3.0',
-    `FN:${fullName}`,
     `N:${employee.lastName || ''};${employee.firstName || ''};;;`,
+    `FN:${fullName}`,
+    `ORG:${orgParts.length > 0 ? orgParts.join(';') : 'Company'}`,
     `TITLE:${role}`,
-    `ORG:${[branch, dept].filter(Boolean).join(' - ') || 'Company'}`,
-    employee.email ? `EMAIL:${employee.email}` : '',
-    employee.contactNumber ? `TEL:${employee.contactNumber}` : '',
-    `NOTE:Employee ID: ${employee.employeeNumber || 'N/A'} | Status: VERIFIED ACTIVE`,
+    employee.email ? `EMAIL;TYPE=WORK:${employee.email}` : '',
+    employee.contactNumber ? `TEL;TYPE=WORK:${employee.contactNumber}` : '',
+    `NOTE:ID: ${employee.employeeNumber || 'N/A'} | Status: ${status}`,
     'END:VCARD',
   ].filter(Boolean);
-  return lines.join('\n');
+  return lines.join('\r\n');
 }
 
 /**
@@ -163,9 +151,9 @@ export function buildResolutionDictionary(
   } else if (trimmedBase === 'OFFLINE_VCARD') {
     verificationUrl = formatOfflineVCardQr(employee);
   } else {
-    const rawBase = trimmedBase !== 'https://verify.acmecorp.com'
+    const rawBase = trimmedBase !== 'https://verify.acmecorp.com' && !trimmedBase.includes('vercel.app')
       ? trimmedBase
-      : 'https://magic-card-trust-id.vercel.app';
+      : 'https://sample.com';
     const cleanBase = rawBase.replace(/\/+$/, '');
     const token = encodeVerificationToken(employee.employeeNumber || '');
 
