@@ -125,7 +125,7 @@ function colorToRgba(colorStr: string | undefined, alpha: number): string {
   return alpha === 0 ? 'rgba(0,0,0,0)' : str;
 }
 
-function MiniCard2DPreview({ layout, settings }: { layout?: any; settings?: any }) {
+function MiniCard2DPreview({ layout, settings, compact = false }: { layout?: any; settings?: any; compact?: boolean }) {
   const [activeSide, setActiveSide] = useState<'front' | 'back'>('front');
   const fallbackEmployee = createFallbackEmployee(settings);
 
@@ -141,9 +141,9 @@ function MiniCard2DPreview({ layout, settings }: { layout?: any; settings?: any 
   const cardW = layout.card?.width || (isVertical ? 540 : 856);
   const cardH = layout.card?.height || (isVertical ? 856 : 540);
 
-  // Target preview container dimensions for prominent view inside square card
-  const targetW = isVertical ? 230 : 370;
-  const targetH = isVertical ? 364 : 233;
+  // Target preview container dimensions (compact mode fits cleanly inside modals without overflow)
+  const targetW = compact ? (isVertical ? 170 : 280) : (isVertical ? 230 : 370);
+  const targetH = compact ? (isVertical ? 269 : 177) : (isVertical ? 364 : 233);
   const scale = targetW / cardW;
 
   const surface = activeSide === 'front' ? layout.front : layout.back;
@@ -1157,7 +1157,7 @@ export default function HrCardDesignsPage() {
       {/* Modal: Import Card Template */}
       {showImportModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-full max-w-3xl rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 my-8 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1300,11 +1300,11 @@ export default function HrCardDesignsPage() {
                   </div>
 
                   {/* Right: Live Preview */}
-                  <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-slate-100/60 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                  <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-slate-100/60 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 overflow-hidden">
                     <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
                       Live Preview
                     </span>
-                    <MiniCard2DPreview layout={importedLayout} settings={systemSettings} />
+                    <MiniCard2DPreview layout={importedLayout} settings={systemSettings} compact />
                   </div>
                 </div>
 
