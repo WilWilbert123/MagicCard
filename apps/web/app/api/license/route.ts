@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { getRealSystemSerialNumber } from '@/lib/license/systemHardware';
 import { initClockGuard, verifyAndAdvanceClockGuard } from '@/lib/license/clockGuard';
+import { checkTimedKeyInRegistry, recordTimedKeyInRegistry } from '@/lib/license/registryHistory';
 import {
   validateProductKeys,
   evaluateLicenseStatus,
@@ -188,6 +189,33 @@ export async function POST(request: Request) {
       );
     }
 
+    const isLifetimeKey =
+      validation.license.endDate === 'Lifetime' ||
+      validation.license.status === 'Lifetime';
+
+    // Timed licenses (15 / 30 / 45 / 60 days) cannot be reused on this PC even after uninstall/reinstall
+    if (!isLifetimeKey) {
+      const regCheck = checkTimedKeyInRegistry(validation.license.productId, key2_Duration);
+      if (regCheck.tampered) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Device trial history signature is invalid. Please contact your administrator or activate a Lifetime key.',
+          },
+          { status: 400 }
+        );
+      }
+      if (regCheck.used) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'This trial / timed license key has already been used on this device. Please obtain a new renewal or Lifetime key.',
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // Prevent downgrading to a shorter end date than an already-active future license
     if (existingLicense?.end_date && existingLicense.end_date !== 'Lifetime') {
       const prevEnd = new Date(existingLicense.end_date).getTime();
@@ -235,11 +263,19 @@ export async function POST(request: Request) {
       }
     }
 
-    // Initialize forward-only SQLite clock guard for timed licenses (Lifetime skips it)
+    // Initialize forward-only SQLite clock guard & Registry history for timed licenses (Lifetime skips both)
     try {
       await initClockGuard(admin, validation.license);
     } catch (clockErr) {
       console.warn('Could not initialize license clock guard:', clockErr);
+    }
+
+    if (!isLifetimeKey) {
+      try {
+        recordTimedKeyInRegistry(validation.license.productId, key2_Duration);
+      } catch (regErr) {
+        console.warn('Could not record timed license in registry history:', regErr);
+      }
     }
 
     const evaluation = evaluateLicenseStatus(validation.license);
