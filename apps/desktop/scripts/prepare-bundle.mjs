@@ -226,21 +226,9 @@ timeout /t 2 >nul
 `;
 
   // Write ONLY ONE installer at installerOffline/Bismac-Installer.bat
+  // Admin tools (Clear_Product_Key.bat, Bismac_DB_Viewer.bat) stay in installerOffline/ for technician use only
+  // and are NOT copied into the customer-installed MagicCard-Offline-App bundle.
   fs.writeFileSync(path.join(installerRootDir, 'Bismac-Installer.bat'), installBat, 'utf8');
-
-  const clearKeyBat = path.join(installerRootDir, 'Clear_Product_Key.bat');
-  if (fs.existsSync(clearKeyBat)) {
-    fs.copyFileSync(clearKeyBat, path.join(bundleDir, 'Clear_Product_Key.bat'));
-  }
-
-  const dbViewerScript = path.join(desktopDir, 'scripts', 'db-viewer.mjs');
-  if (fs.existsSync(dbViewerScript)) {
-    fs.copyFileSync(dbViewerScript, path.join(bundleDir, 'db-viewer.mjs'));
-  }
-  const dbViewerBat = path.join(installerRootDir, 'Bismac_DB_Viewer.bat');
-  if (fs.existsSync(dbViewerBat)) {
-    fs.copyFileSync(dbViewerBat, path.join(bundleDir, 'Bismac_DB_Viewer.bat'));
-  }
 
   console.log('\n====================================================');
   console.log(`  BUILD SUCCESSFUL! (${totalRows} records pre-loaded)`);

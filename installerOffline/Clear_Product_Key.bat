@@ -36,19 +36,19 @@ if /I not "%CONFIRM%"=="Y" (
 )
 
 echo.
-echo [1/3] Closing Bismac Card...
+echo [1/4] Closing Bismac Card...
 taskkill /F /IM MagicCardDesktop.exe >nul 2>&1
 taskkill /F /IM KioskAgent.exe >nul 2>&1
 powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.ExecutablePath -like '*MagicCardDesktop*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
 ping -n 3 127.0.0.1 >nul
 
-echo [2/3] Backing up database...
+echo [2/4] Backing up database...
 for /f %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd_HHmmss"') do set "STAMP=%%T"
 copy /Y "%DB%" "%DB%.before-key-reset_%STAMP%.bak" >nul
 echo   Backup: %DB%.before-key-reset_%STAMP%.bak
 
-echo [3/3] Removing saved product keys...
-"%NODE%" -e "const S=require('node:sqlite');const d=new S.DatabaseSync(process.argv[1]);let a=0,b=0;try{a=d.prepare(`DELETE FROM system_licenses`).run().changes}catch(e){console.log('  system_licenses: '+e.message)}try{b=d.prepare(`DELETE FROM system_settings WHERE substr(key,1,14)='system_license'`).run().changes}catch(e){console.log('  system_settings: '+e.message)}d.exec('PRAGMA wal_checkpoint(TRUNCATE)');d.close();console.log('  Removed '+a+' license record(s) and '+b+' legacy setting(s).')" "%DB%"
+echo [3/4] Removing saved product keys and clock guard...
+"%NODE%" -e "const S=require('node:sqlite');const d=new S.DatabaseSync(process.argv[1]);let a=0,b=0,c=0;try{a=d.prepare(`DELETE FROM system_licenses`).run().changes}catch(e){console.log('  system_licenses: '+e.message)}try{b=d.prepare(`DELETE FROM system_settings WHERE substr(key,1,14)='system_license'`).run().changes}catch(e){console.log('  system_settings: '+e.message)}try{c=d.prepare(`DELETE FROM system_settings WHERE substr(key,1,20)='license_clock_guard_'`).run().changes}catch(e){console.log('  clock_guard: '+e.message)}d.exec('PRAGMA wal_checkpoint(TRUNCATE)');d.close();console.log('  Removed '+a+' license record(s), '+b+' legacy setting(s), '+c+' clock guard(s).')" "%DB%"
 if errorlevel 1 (
   echo.
   echo ERROR: Failed to clear the product key. Your backup is safe at:
@@ -56,9 +56,14 @@ if errorlevel 1 (
   goto :end
 )
 
+echo [4/4] Clearing trial history (Windows Registry)...
+reg delete "HKCU\Software\BismacCard\LicenseHistory" /f >nul 2>&1
+echo   Trial / timed key history cleared.
+
 echo.
 echo ============================================================
-echo   DONE! Product key cleared.
+echo   DONE! Product key + trial history cleared.
+echo   (ADMIN TOOL - do not give this file to customers)
 echo   Open Bismac Card and enter the new Product Keys.
 echo ============================================================
 
