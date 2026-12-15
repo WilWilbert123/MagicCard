@@ -229,6 +229,7 @@ CREATE TABLE IF NOT EXISTS kiosks (
   paired_at TEXT,
   device_token_hash TEXT,
   max_card_capacity INTEGER DEFAULT 50,
+  tray_reset_at TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -516,6 +517,9 @@ export function getSqliteDb(): SqliteDatabase {
   const empCols = new Set(db.prepare('PRAGMA table_info("employees")').all().map((c) => String(c.name)));
   if (!empCols.has('signature_url')) db.exec('ALTER TABLE employees ADD COLUMN signature_url TEXT');
   if (!empCols.has('hr_signature_url')) db.exec('ALTER TABLE employees ADD COLUMN hr_signature_url TEXT');
+
+  const kioskCols = new Set(db.prepare('PRAGMA table_info("kiosks")').all().map((c) => String(c.name)));
+  if (!kioskCols.has('tray_reset_at')) db.exec('ALTER TABLE kiosks ADD COLUMN tray_reset_at TEXT');
 
   seedDefaultOfflineData(db);
 

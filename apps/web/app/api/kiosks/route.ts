@@ -1,18 +1,13 @@
 import { NextResponse } from 'next/server';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireEditionFeature } from '@/lib/license/serverEdition';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-async function getSupabaseClient() {
-  try {
-    return createAdminClient();
-  } catch {
-    return await createServerSupabaseClient();
-  }
+function getSupabaseClient() {
+  return createAdminSupabaseClient();
 }
 
 export async function GET() {
