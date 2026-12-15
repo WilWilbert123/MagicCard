@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createAdminSupabaseClient } from '@/lib/supabase/server';
 import { requireAuth } from '@/lib/auth/require-auth';
 
 // POST /api/kiosks/pair
@@ -9,7 +9,7 @@ import { requireAuth } from '@/lib/auth/require-auth';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const supabase = await createServerSupabaseClient();
+    const supabase = createAdminSupabaseClient();
 
     // 1. HR Admin Pairing Code Generation
     if (body.action === 'generate') {

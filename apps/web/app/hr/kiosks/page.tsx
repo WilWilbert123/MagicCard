@@ -183,7 +183,7 @@ export default function HrKiosksPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to register kiosk');
 
-      toast.success('KIOSK registered successfully in Supabase.');
+      toast.success('KIOSK terminal registered successfully.');
       setShowRegisterModal(false);
       loadKiosks();
     } catch (err: any) {
@@ -213,7 +213,7 @@ export default function HrKiosksPage() {
       setKiosks((prev) =>
         prev.map((k) => (k.id === kiosk.id ? { ...k, status: nextStatus as KioskDevice['status'] } : k))
       );
-      toast.success(`KIOSK ${kiosk.code} is now ${nextStatus}. Saved to Supabase.`);
+      toast.success(`KIOSK ${kiosk.code} is now ${nextStatus}.`);
       loadKiosks();
     } catch (err: any) {
       toast.error(err.message || 'Failed to update kiosk status in database.');
@@ -369,7 +369,7 @@ export default function HrKiosksPage() {
       {isLoading ? (
         <div className="p-12 text-center text-slate-500 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-[#111827]/90 shadow-sm">
           <div className="w-5 h-5 border-2 border-slate-400 border-t-red-500 rounded-full animate-spin mx-auto mb-2" />
-          <p className="text-xs">Loading KIOSK fleet from Supabase...</p>
+          <p className="text-xs">Loading KIOSK fleet...</p>
         </div>
       ) : filteredKiosks.length === 0 ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]/90 p-12 text-center text-slate-500 dark:text-slate-400 shadow-sm">
@@ -377,7 +377,7 @@ export default function HrKiosksPage() {
           <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">No Matching KIOSK Terminals</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
             {kiosks.length === 0
-              ? 'You currently have no hardware KIOSK terminals registered in Supabase.'
+              ? 'You currently have no hardware KIOSK terminals registered yet.'
               : 'No terminals match your active branch filter or search query.'}
           </p>
           {kiosks.length === 0 ? (
